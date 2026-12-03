@@ -1,5 +1,5 @@
-const CACHE='baumanka-nova-v300-bmstu-4100';
-const CORE=['./','./index.html','./styles.css?v=4100','./features.css?v=4100','./seed.js?v=4100','./app.js?v=4100','./horoscope.js?v=4100','./manifest.webmanifest','./lens.png','./icon-192.png','./icon-512.png','./chibis.jpeg','./siply.jpeg','./basmach.jpeg','./sych.jpeg','./shershavy.jpeg','./campus-art.jpg'];
+const CACHE='baumanka-nova-v300-bmstu-5000';
+const CORE=['./','./index.html','./styles.css?v=5000','./features.css?v=5000','./seed.js?v=5000','./app.js?v=5000','./horoscope.js?v=5000','./manifest.webmanifest','./lens.png','./icon-192.png','./icon-512.png','./chibis.jpeg','./siply.jpeg','./basmach.jpeg','./sych.jpeg','./shershavy.jpeg','./campus-art.jpg'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(CORE)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('baumanka-nova-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',event=>{
