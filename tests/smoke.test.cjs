@@ -5,7 +5,7 @@ for(const file of ['index.html','app.js','seed.js','horoscope.js','styles.css','
 const app=get('app.js'),html=get('index.html'),css=get('styles.css'),sw=get('sw.js');
 for(const key of ['btasks','bscores','bpe','bauman_exams_v4','bauman_profile_name_v1','baumanka_v11_changes','baumanka_v11_prep'])assert(app.includes(key),'missing storage key: '+key);
 for(const fragment of ['function refreshHomeStatus','function renderSheet','function snapshotLocal','function renderAnchored','function refreshScoreTotals','async function weather','function calendarPage'])assert(app.includes(fragment),'missing function: '+fragment);
-assert(html.includes('styles.css?v=4020')&&html.includes('app.js?v=4020'));
+assert(html.includes('styles.css?v=5120')&&html.includes('app.js?v=5120'));
 assert(sw.includes('baumanka-nova-v300-bmstu')&&sw.includes('mode===\'navigate\''));
 assert(css.includes('(hover:hover)')&&css.includes('pointer:fine'));
 const parity=d=>((Math.floor((new Date(d.getFullYear(),d.getMonth(),d.getDate(),12)-new Date(2026,10,9,12))/604800000)%2)+2)%2;
