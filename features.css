@@ -57,3 +57,34 @@ html[data-newyear=true] .mast-brand small:after{content:' ✦';color:#d8b777;fon
 
 /* Smart Campus: theme-compatible native dialog */
 .smart-tools{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.smart-tools .btn{white-space:normal;text-align:left}.smart-dialog{box-sizing:border-box;width:min(520px,calc(100% - 24px));max-height:calc(100dvh - 32px);overflow:auto;padding:20px;border:1px solid color-mix(in srgb,currentColor 22%,transparent);border-radius:24px;background:var(--raised,#202024);color:var(--text,#f5f5f5);box-shadow:0 15px 65px #0005;z-index:2147483647}.smart-dialog::backdrop{background:#0008;backdrop-filter:blur(6px)}.smart-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}.smart-head h2{font-size:20px;margin:0}.smart-head button{border:0;border-radius:50%;width:38px;height:38px;font-size:25px;background:#8882;color:inherit;flex:none}.smart-form,.smart-list{display:grid;gap:12px}.smart-form label{display:grid;gap:5px;font-size:13px;min-width:0}.smart-form input,.smart-form select{box-sizing:border-box;width:100%;min-width:0;background:color-mix(in srgb,currentColor 7%,transparent);color:inherit;border:1px solid #8885;border-radius:12px;padding:10px;font-size:16px;color-scheme:inherit}.smart-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.smart-dialog .btn{min-height:42px;white-space:normal}.smart-dialog .ws-row{gap:10px;align-items:center}.smart-dialog .ws-row>span{min-width:0;overflow-wrap:anywhere}.smart-progress{display:grid;gap:6px;padding:12px 0;border-bottom:1px solid #8883}.smart-progress progress{width:100%;accent-color:currentColor}.smart-ticket details{padding:12px 0;border-bottom:1px solid #8883}.smart-result{display:block;font-weight:600;padding:8px 0}.smart-dialog[data-theme=light]{color-scheme:light}@media(prefers-reduced-motion:no-preference){.smart-dialog[open]{animation:smart-in .2s ease-out}@keyframes smart-in{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}}
+
+/* 6.0.1: standalone iOS viewport and full-width Float Dock. */
+.native-dashboard > .ny-banner { order: 999; grid-column: 1/-1; margin: 4px 0 0; }
+@media (max-width:959px) {
+  #app { top:0; bottom:0; height:100%; max-height:none; }
+  #page-scroll { inset:0; height:auto; padding-top:0; box-sizing:border-box; scroll-padding-bottom:calc(86px + env(safe-area-inset-bottom,0px)); }
+  .shell { padding-top:calc(env(safe-area-inset-top,0px) + 10px); padding-bottom:calc(90px + env(safe-area-inset-bottom,0px)); min-height:100%; box-sizing:border-box; }
+  .dock-mode { margin:0 auto 12px; background:var(--surface); backdrop-filter:none; -webkit-backdrop-filter:none; }
+  .native-dashboard { gap:16px; }
+  .native-dashboard:not(.exam-mode-home) .native-live { padding:12px 6px!important; }
+  #nova-nav { position:fixed; top:auto; bottom:max(5px,calc(env(safe-area-inset-bottom,0px) - 5px)); width:min(calc(100% - 32px),405px); height:52px; left:0; right:0; margin:auto; gap:8px; }
+  #nova-nav .nav { width:auto; flex:1 1 0; min-width:0; height:52px; padding:4px; }
+  #nova-nav .nav button { height:42px; }
+  #nova-nav .nav-indicator { left:4px; top:4px; bottom:4px; width:calc((100% - 8px)/4); }
+  #nova-nav .dock-plus { width:52px; height:52px; }
+  #nova-nav .dock-quick { bottom:62px; max-width:100%; }
+  .nav-hidden #nova-nav { transform:translateY(4px); }
+  .nav-hidden #nova-nav .nav { transform:translateX(30px) scale(.19,.35); }
+  .nav-hidden #nova-nav .dock-plus { transform:translateX(calc(26px - min(50vw - 16px,202.5px))) scale(.25); }
+  .pure-keyboard #app { top:var(--pure-top); bottom:auto; height:var(--pure-vh); }
+  .pure-keyboard .shell { padding-bottom:24px; }
+}
+@media (max-width:959px) and (display-mode:standalone) {
+  html,body { background:var(--bg); height:100%; }
+  #app { inset:0; height:auto; max-height:none; }
+  #page-scroll { inset:0; }
+  /* Avoid translucent full-screen layers over the status bar. */
+  body::before { display:none!important; }
+  .shell { padding-top:calc(env(safe-area-inset-top,0px) + 8px); }
+  .pure-keyboard #app { top:var(--pure-top); bottom:auto; height:var(--pure-vh); }
+}
