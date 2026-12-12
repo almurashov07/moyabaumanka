@@ -1,728 +1,4426 @@
-(()=>{'use strict';
-function holidayEnabled(){return read('bm513_newyear',true)===true}
-function holidayDays(now=new Date()){
- const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Moscow',year:'numeric',month:'numeric',day:'numeric'}).formatToParts(now);
- const get=k=>Number(parts.find(p=>p.type===k).value),y=get('year'),m=get('month'),d=get('day');
- return Math.round((Date.UTC(y+1,0,1)-Date.UTC(y,m-1,d))/86400000);
-}
-function holidayBanner(){return holidayEnabled()?`<div class="ny-banner"><span class="ny-tree" aria-hidden="true">🎄</span><span><strong>До Нового года</strong><small>Зимнее настроение</small></span><b id="ny-days">${holidayDays()} дн.</b></div>`:''}
-function holidayGarland(){return holidayEnabled()?`<div class="ny-garland" aria-hidden="true">${Array.from({length:12},(_,i)=>`<i style="--n:${i}"></i>`).join('')}</div>`:''}
-function snowEnabled(){return read('baumanka_snow_v331',true)===true}
-function syncSnow(){
- let layer=document.getElementById('bm-snow');
- if(!snowEnabled()||matchMedia('(prefers-reduced-motion:reduce)').matches){if(layer)layer.remove();return}if(layer)return;
- layer=document.createElement('div');layer.id='bm-snow';layer.setAttribute('aria-hidden','true');
- for(let i=0;i<(Math.round((navigator.hardwareConcurrency<=4?16:window.innerWidth<700?34:56)*read('bm34_snow_density',1)));i++){
- const f=document.createElement('span'),duration=9+Math.random()*13;
- f.className=i%3===0?'bm-snow-crystal bm-snow-fine':'bm-snow-crystal';
- f.style.cssText=`--x:${Math.random()*100}%;--size:${2+Math.random()*5}px;--fall:${duration}s;--delay:${-Math.random()*duration}s;--drift:${Math.random()*70-35}px;--alpha:${0.35+Math.random()*0.45};--spin:${Math.random()<0.5?-180:180}deg`;
- layer.appendChild(f)}document.body.appendChild(layer);
-}
-const APP_VERSION='6.2';
-const seed=window.BAUMAN_SEED,S=seed.subjects,keys=['btasks','bscores','bpe','bauman_exams_v4','bauman_avatar_v1','bauman_profile_name_v1','baumanka_v11_changes','baumanka_v11_prep','baumanka_v11_dashboard','bauman_exam_draw_migrated','baumanka_fun_hamster_taps','baumanka_fun_sign','nova_theme','nova_custom_theme_v18','baumanka_hamster_skin_v181','baumanka_hamster_owned_v181','baumanka_notes_v19','baumanka_focus_v19','baumanka_custom_lessons_v2052','baumanka_auto_season_v32','baumanka_subject_colors_v33','baumanka_exam_mode_v33','baumanka_exam_questions_v33','baumanka_notify_v33','baumanka_widgets_hidden_v33','baumanka_snow_v331','bm41_folders','bm52_rules','bm52_status','bm52_notices','bm52_schedule_reset_backup'];
-const uiBackupKeys=['bm_theme_background','baumanka_bento_layout_v223','bm34_ui','bm34_snow_density','bm34_sidebar','bm34_collapsed','bm34_sizes','bm51_drop','bm513_newyear'];
-const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},put=(k,v)=>{localStorage.setItem(k,JSON.stringify(v))};
-const cloud=window.BMCloud.create({storage:localStorage,keys:[...keys,...uiBackupKeys],confirm:message=>window.confirm(message),canApply:()=>!ui.sheet&&!document.activeElement?.matches('input,textarea,select,[contenteditable]')&&(!document.querySelector('dialog[open]')||!!document.querySelector('#bm-cloud-info')),changed:st=>{const el=document.getElementById('bm-cloud-status');if(el)el.textContent=st.status;const d=document.getElementById('bm-cloud-info');if(d)d.textContent=st.status},apply:(next,allowed)=>{const old=Object.fromEntries(allowed.map(k=>[k,localStorage.getItem(k)]));try{for(const k of allowed){if(Object.hasOwn(next,k))localStorage.setItem(k,next[k]);else localStorage.removeItem(k)}}catch(err){for(const k of allowed){if(old[k]===null)localStorage.removeItem(k);else localStorage.setItem(k,old[k])}throw err}}});
-function cloudDialog(){const st=cloud.state();const d=smartDialog('Облачная синхронизация',`<p id="bm-cloud-info" class="sub">${e(st.status)}</p>${st.connected?`<p>${e(st.email)}</p><button class="btn primary" data-cloud-sync>Синхронизировать сейчас</button><button class="btn" data-cloud-logout>Отключить облако</button><button class="btn" data-cloud-backup>Скачать копию до загрузки из облака</button>`:`<form><label>Почта<input name="email" type="email" autocomplete="username" required></label><label>Пароль<input name="password" type="password" autocomplete="current-password" required></label><button class="btn primary" type="submit">Войти</button></form>`}<p class="sub">Учебники остаются на устройстве. Перед загрузкой облачных данных сохраняется локальная копия. При конфликте автоматическая перезапись останавливается. Первый обмен требует подтверждения.</p>`,async(v,f,dialog)=>{const b=f.querySelector('button');b.disabled=true;try{await cloud.login(v.email,v.password);dialog.close();cloudDialog();await cloud.sync(true)}catch(err){dialog.querySelector('#bm-cloud-info').textContent=err.message}finally{f.reset();b.disabled=false}});d.querySelector('[data-cloud-sync]')?.addEventListener('click',()=>cloud.sync(true));d.querySelector('[data-cloud-backup]')?.addEventListener('click',()=>{const raw=localStorage.getItem('bm521_before_pull');if(!raw)return toast('Копии пока нет');const o=JSON.parse(raw),url=URL.createObjectURL(new Blob([JSON.stringify({format:'moya-baumanka-backup',version:1,...o})],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='baumanka-before-cloud.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000)});d.querySelector('[data-cloud-logout]')?.addEventListener('click',()=>{cloud.logout();d.close();renderPreservingPosition()})}
-setInterval(()=>{if(!document.hidden&&navigator.onLine&&!document.querySelector('dialog[open]')&&!document.activeElement?.matches('input,textarea,select,[contenteditable]')&&!ui.sheet)cloud.sync()},60000);
-let data={tasks:read('btasks',seed.initialTasks),scores:read('bscores',seed.initialScores),pe:read('bpe',{visits:18,points:38}),exams:read('bauman_exams_v4',seed.initialExams),changes:read('baumanka_v11_changes',[]),prep:read('baumanka_v11_prep',{}),dashboard:read('baumanka_v11_dashboard',{timer:true,deadlines:true,stats:true,exams:true,calendar:true}),name:read('bauman_profile_name_v1','Александр'),avatar:read('bauman_avatar_v1',null)};
-let customLessons=read('baumanka_custom_lessons_v2052',[]);if(!Array.isArray(customLessons))customLessons=[];
-const defaultSubjectColors={aip:'#4da3ff',ang:'#a78bfa',eng:'#34d399',hist:'#f59e0b',math:'#f472b6',draw:'#fb923c',theory:'#38bdf8',intro:'#818cf8',pe:'#4ade80',utt:'#facc15'};
-let subjectColors=read('baumanka_subject_colors_v33',{});if(!subjectColors||typeof subjectColors!=='object')subjectColors={};
-const subColor=k=>subjectColors[k]||defaultSubjectColors[k]||'#4da3ff';
-let examQuestions=read('baumanka_exam_questions_v33',[]);if(!Array.isArray(examQuestions))examQuestions=[];
-let hiddenWidgets=read('baumanka_widgets_hidden_v33',[]);if(!Array.isArray(hiddenWidgets))hiddenWidgets=[];
-let qFilter={sub:'all',search:''};
-let calFilter='all';
-let controlsCal=new Date(), controlsSelected=new Date();
-let tempTaskPhotos=null;
-let notifiedLessons={};
-const isExamMode=()=>localStorage.getItem('baumanka_exam_mode_v33')==='1';
-const isNotifyOn=()=>localStorage.getItem('baumanka_notify_v33')==='1';
-function toggleExamMode(){const next=!isExamMode();localStorage.setItem('baumanka_exam_mode_v33',next?'1':'0');render();toast(next?'Экзаменационный режим включён':'Экзаменационный режим выключен')}
-async function toggleNotify(){if(isNotifyOn()){localStorage.setItem('baumanka_notify_v33','0');render();toast('Уведомления о парах отключены');return}if('Notification' in window&&Notification.permission==='default'){try{await Notification.requestPermission()}catch{}}localStorage.setItem('baumanka_notify_v33','1');render();toast('Уведомления о начале пары включены (за 10 мин)')}
-function checkLessonNotifications(){if(!isNotifyOn())return;const d=today(),iso=dateISO(d),n=d.getHours()*60+d.getMinutes(),arr=lessons(d,parity(d));for(const l of arr){const diff=minutes(l.start)-n,key=iso+'_'+l.start+'_'+l.sub;if(diff>0&&diff<=10&&!notifiedLessons[key]&&!read('bm52_notices',[]).some(x=>x.key===key)){notifiedLessons[key]=true;const title=`Скоро пара: ${S[l.sub]||l.sub}`,body=`Начало в ${l.start}${l.room?' · ауд. '+l.room:''}`;put('bm52_notices',[{key,title,body,at:new Date().toISOString()},...read('bm52_notices',[])].slice(0,200));if('Notification' in window&&Notification.permission==='granted'){try{new Notification(title,{body})}catch{toast(`${title} (${l.start})`)}}else{toast(`${title} (${l.start})`)}}}}
-function toggleWidgetHidden(id){if(hiddenWidgets.includes(id))hiddenWidgets=hiddenWidgets.filter(x=>x!==id);else hiddenWidgets.push(id);put('baumanka_widgets_hidden_v33',hiddenWidgets);renderPreservingPosition()}
-
-let lastSnapshot=0;
-function snapshotLocal(){try{const now=Date.now();if(now-lastSnapshot<300000)return;lastSnapshot=now;const existing={};for(const k of keys){const v=localStorage.getItem(k);if(v!==null)existing[k]=v}const raw=JSON.stringify({created:new Date().toISOString(),storage:existing});if(raw.length<3500000)localStorage.setItem('baumanka_autobackup_v177',raw)}catch(err){console.warn('Backup unavailable',err)}}
-const persist=()=>{snapshotLocal();[['btasks',data.tasks],['bscores',data.scores],['bpe',data.pe],['bauman_exams_v4',data.exams],['baumanka_v11_changes',data.changes],['baumanka_v11_prep',data.prep],['baumanka_v11_dashboard',data.dashboard],['bauman_profile_name_v1',data.name],['bauman_avatar_v1',data.avatar],['baumanka_custom_lessons_v2052',customLessons]].forEach(([k,v])=>put(k,v))};
-const hamsterSkins=[{id:'classic',name:'Классический',price:0},{id:'chibis',name:'Чибис',price:0,path:'chibis.jpeg'},{id:'siply',name:'Сиплый',price:0,path:'siply.jpeg'},{id:'basmach',name:'Басмач',price:0,path:'basmach.jpeg'},{id:'sych',name:'Сыч',price:0,path:'sych.jpeg'},{id:'shershavy',name:'Шершавый',price:0,path:'shershavy.jpeg'}];
-const hamsterSkinKey='baumanka_hamster_skin_v181',hamsterOwnedKey='baumanka_hamster_owned_v181';
-function hamsterOwned(){return hamsterSkins.map(s=>s.id)}
-function hamsterCurrent(){const id=localStorage.getItem(hamsterSkinKey)||'classic';return hamsterOwned().includes(id)?hamsterSkins.find(s=>s.id===id)||hamsterSkins[0]:hamsterSkins[0]}
-function hamsterFace(){const skin=hamsterCurrent();return skin.path?`<img class="hamster-real-photo" src="${skin.path}" alt="${e(skin.name)}" draggable="false">`:`<span class="hamster-face"><span class="hamster-ear left"></span><span class="hamster-ear right"></span><span class="hamster-eye left"></span><span class="hamster-eye right"></span><span class="hamster-nose"></span><span class="hamster-cheek left"></span><span class="hamster-cheek right"></span><span class="hamster-mouth">ω</span></span>`}
-function hamsterWardrobe(){const owned=hamsterOwned(),current=hamsterCurrent().id;return `<div class="hamster-wardrobe"><div class="between"><h3>Гардероб · Братва</h3><span class="pill">${owned.length-1}/5</span></div><p class="sub">Оригинальные фотографии, без обработки лиц. Все скины бесплатны и доступны сразу.</p><div class="hamster-skins">${hamsterSkins.map(s=>`<div class="hamster-skin-card ${s.id===current?'equipped':''}"><div class="hamster-skin-preview">${s.path?`<img src="${s.path}" alt="${e(s.name)}" loading="lazy">`:'🐹'}</div><strong>${e(s.name)}</strong><small>Бесплатно</small><button type="button" class="btn" data-action="hamsterskin:${s.id}" ${s.id===current?'disabled':''}>${s.id===current?'Надет':'Надеть'}</button></div>`).join('')}</div><p class="sub">Удалить фотографии из публичного репозитория можно, но они могут остаться в истории GitHub и кешах. Публикуй только с согласия ребят.</p></div>`}
-let fun={taps:Math.max(0,Number(localStorage.getItem('baumanka_fun_hamster_taps')||0)),sign:localStorage.getItem('baumanka_fun_sign')||'Овен'};
-let taskView={query:'', tools:false, tab:'active',subject:'all',sort:'date'};
-let notes=read('baumanka_notes_v19',[]);if(!Array.isArray(notes))notes=[];
-let focus=read('baumanka_focus_v19',{sessions:[],duration:25});if(!focus||!Array.isArray(focus.sessions))focus={sessions:[],duration:25};
-let focusRunning=false,focusUntil=0,focusLeft=0;
-const backStack=[];const scrollPositions={};let previousTask=null;const compactPrefs=()=>read('bm34_ui',{density:'compact',empty:true});const routeKey=()=>[ui.page,ui.page==='study'?ui.study:ui.page==='subjectDetail'?ui.subject:''].join(':');const rootPages=new Set(['home','schedule','tasks','study','profile','controls','pe']);
-let ui={subject:null,page:'home',study:'hub',date:new Date(),calendar:new Date(),selected:new Date(),expanded:null,sheet:null,week:null,weather:'Погода…',weatherCode:null};
-const icons={bell:'<path d="M4 17h16c-2-2-2-4-2-7a6 6 0 0 0-12 0c0 3 0 5-2 7ZM10 20a2 2 0 0 0 4 0"/>',search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',schedule:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M8 2v4M16 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01"/>',tasks:'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m7 12 3 3 7-8"/>',study:'<path d="m2 10 10-6 10 6-10 6zM6 13v5c4 3 8 3 12 0v-5M22 10v7"/>',calendar:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M8 2v4M16 2v4M3 10h18M7 15h4v4H7z"/>',back:'<path d="m15 18-6-6 6-6"/>',chevron:'<path d="m6 9 6 6 6-6"/>',plus:'<path d="M12 5v14M5 12h14"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',cloud:'<path d="M20 17a4 4 0 0 0-1-7.9A7 7 0 0 0 5 11a4 4 0 0 0 0 8h14"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"/>',download:'<path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/>',user:'<circle cx="12" cy="7" r="4"/><path d="M4.2 21v-2a7.8 7.8 0 0 1 15.6 0v2"/>' ,profile:'<circle cx="12" cy="7" r="4"/><path d="M4.2 21v-2a7.8 7.8 0 0 1 15.6 0v2"/>',check:'<path d="m4 12 5 5L20 6"/>',book:'<path d="M4 4h12a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3zM7 4v16"/>',chart:'<path d="M4 20V4M4 20h17M8 15l4-4 4 2 4-7"/>',arrow:'<path d="M5 12h14m-6-6 6 6-6 6"/>',trash:'<path d="M4 7h16M9 7V4h6v3M7 7l1 14h8l1-14M10 11v7m4-7v7"/>'};
-Object.assign(icons,{softSchedule:'<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4m8-4v4M3 9h18M7 14h10m-10 3h6"/>',softTasks:'<rect x="5" y="5" width="14" height="16" rx="3"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 11h6m-6 4h6m-6 3h4"/>',softProfile:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="9" r="3"/><path d="M6 19v-1a6 6 0 0 1 12 0v1"/>',softStudy:'<path d="M4 20v-5m5 5V11m5 9V7m5 13V3"/>',game:'<rect x="3" y="7" width="18" height="12" rx="5"/><path d="M7 13h6m-3-3v6m6-4h.01m2 3h.01"/>',qr:'<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM21 14v7h-7m3-4h4"/>',pencil:'<path d="m4 16 12-12 4 4L8 20H4zM14 6l4 4"/>',shirt:'<path d="m8 3-5 3 2 6 3-1v10h8V11l3 1 2-6-5-3a4 4 0 0 1-8 0z"/>',orbit:'<circle cx="12" cy="12" r="6"/><ellipse cx="12" cy="12" rx="11" ry="4" transform="rotate(-35 12 12)"/>'});
-const I=(name,size)=>`<svg class="icon" ${size?`style="width:${size}px;height:${size}px"`:''} viewBox="0 0 24 24" aria-hidden="true">${icons[name]||icons.book}</svg>`;
-const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const dateISO=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`,add=(d,n)=>{let v=new Date(d);v.setDate(v.getDate()+n);return v},minutes=t=>{let [h,m]=String(t||'0:0').split(':').map(Number);return h*60+m},today=()=>new Date();
-// Existing schedule uses parity 0 for numerator. Anchor: 2026-11-11 was numerator.
-const parity=d=>((Math.floor((new Date(d.getFullYear(),d.getMonth(),d.getDate(),12)-new Date(2026,10,9,12))/604800000)%2)+2)%2;
-const parityName=d=>(ui.week??parity(d))===0?'Числитель · ЧС':'Знаменатель · ЗН';
-const baseLessons=(d,p=ui.week??parity(d))=>{const wd=d.getDay();let arr=(seed.schedule[wd]||{})[p]||[];const extra=customLessons.filter(x=>x.day===wd&&x.parity===p);return [...arr,...extra].map((x,i)=>{let c=x.id?null:data.changes.find(z=>z.date===dateISO(d)&&Number(z.index)===i);const slot=x.id?'custom:'+x.id:'base:'+wd+':'+p+':'+i;const item={...x,_slot:slot};return c?.mode==='cancel'?null:c?.mode==='move'?{...item,start:c.start||x.start,end:c.end||x.end,room:c.room||x.room,building:c.building||x.building}:item}).filter(Boolean).sort((a,b)=>minutes(a.start)-minutes(b.start))};
-
-// Smart Campus: append-only scheduling rules; original schedule and historical entries are preserved.
-function smartEffective(base,rules,iso,wd,p){
- let rows=base.map(x=>({...x}));
- const applies=r=>iso>=r.from&&(!r.to||iso<=r.to)&&(r.day==null||r.day===wd)&&(r.parity==null||r.parity===p);
- for(const r of rules){
-  if(r.kind==='move'){
-   if(iso===r.from&&p===r.parity)rows=rows.filter(l=>l._slot!==r.slot);
-   if(iso===r.destination&&(r.destinationParity==null||p===r.destinationParity))rows.push({...r.lesson,_slot:'rule:'+r.id});
-   continue;
+(() => {
+  'use strict';
+  function holidayEnabled() {
+    return read('bm513_newyear', true) === true;
   }
-  if(!applies(r))continue;
-  const match=l=>r.matchBoth?l.sub===r.sub&&l.start===r.originalStart:l._slot===r.slot;
-  if(r.kind==='add')rows.push({...r.lesson,_slot:'rule:'+r.id});
-  if(r.kind==='delete')rows=rows.filter(l=>!match(l));
-  if(r.kind==='edit')rows=rows.map(l=>match(l)?{...l,...r.lesson}:l);
- }
- if(rules.some(r=>r.kind==='holiday'&&applies(r)))return [];
- for(const r of rules)if(r.kind==='finish'&&applies(r))rows=rows.filter(l=>l.sub!==r.sub);
- return rows.sort((a,b)=>a.start.localeCompare(b.start));
-}
-const lessons=(d,p=ui.week??parity(d))=>smartEffective(baseLessons(d,p),read('bm52_rules',[]),dateISO(d),d.getDay(),p);
+  function holidayDays(now = new Date()) {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Europe/Moscow',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+    }).formatToParts(now);
+    const get = (k) => Number(parts.find((p) => p.type === k).value),
+      y = get('year'),
+      m = get('month'),
+      d = get('day');
+    return Math.round((Date.UTC(y + 1, 0, 1) - Date.UTC(y, m - 1, d)) / 86400000);
+  }
+  function holidayBanner() {
+    return holidayEnabled()
+      ? `<div class="ny-banner"><span class="ny-tree" aria-hidden="true">🎄</span><span><strong>До Нового года</strong><small>Зимнее настроение</small></span><b id="ny-days">${holidayDays()} дн.</b></div>`
+      : '';
+  }
+  function holidayGarland() {
+    return holidayEnabled()
+      ? `<div class="ny-garland" aria-hidden="true">${Array.from({ length: 12 }, (_, i) => `<i style="--n:${i}"></i>`).join('')}</div>`
+      : '';
+  }
+  function snowEnabled() {
+    return read('baumanka_snow_v331', true) === true;
+  }
+  function syncSnow() {
+    let layer = document.getElementById('bm-snow');
+    if (!snowEnabled() || matchMedia('(prefers-reduced-motion:reduce)').matches) {
+      if (layer) layer.remove();
+      return;
+    }
+    if (layer) return;
+    layer = document.createElement('div');
+    layer.id = 'bm-snow';
+    layer.setAttribute('aria-hidden', 'true');
+    const count = Math.round(
+      (navigator.hardwareConcurrency <= 4 ? 10 : innerWidth < 700 ? 16 : 26) * read('bm34_snow_density', 1),
+    );
+    for (let i = 0; i < count; i++) {
+      const f = document.createElement('span'),
+        duration = 9 + Math.random() * 13;
+      f.className = i % 3 === 0 ? 'bm-snow-crystal bm-snow-fine' : 'bm-snow-crystal';
+      f.style.cssText = `--x:${Math.random() * 100}%;--size:${2 + Math.random() * 5}px;--fall:${duration}s;--delay:${-Math.random() * duration}s;--drift:${Math.random() * 70 - 35}px;--alpha:${0.35 + Math.random() * 0.45};--spin:${Math.random() < 0.5 ? -180 : 180}deg`;
+      layer.appendChild(f);
+    }
+    document.body.appendChild(layer);
+  }
+  const APP_VERSION = '7.0';
+  const seed = window.BAUMAN_SEED,
+    S = seed.subjects,
+    keys = [
+      'btasks',
+      'bscores',
+      'bpe',
+      'bauman_exams_v4',
+      'bauman_avatar_v1',
+      'bauman_profile_name_v1',
+      'baumanka_v11_changes',
+      'baumanka_v11_prep',
+      'baumanka_v11_dashboard',
+      'bauman_exam_draw_migrated',
+      'baumanka_fun_hamster_taps',
+      'baumanka_fun_sign',
+      'nova_theme',
+      'nova_custom_theme_v18',
+      'baumanka_hamster_skin_v181',
+      'baumanka_hamster_owned_v181',
+      'baumanka_notes_v19',
+      'baumanka_focus_v19',
+      'baumanka_custom_lessons_v2052',
+      'baumanka_auto_season_v32',
+      'baumanka_subject_colors_v33',
+      'baumanka_exam_mode_v33',
+      'baumanka_exam_questions_v33',
+      'baumanka_notify_v33',
+      'baumanka_widgets_hidden_v33',
+      'baumanka_snow_v331',
+      'bm41_folders',
+      'bm52_rules',
+      'bm52_status',
+      'bm52_notices',
+      'bm52_schedule_reset_backup',
+    ];
+  const uiBackupKeys = [
+    'bm_theme_background',
+    'baumanka_bento_layout_v223',
+    'bm34_ui',
+    'bm34_snow_density',
+    'bm34_sidebar',
+    'bm34_collapsed',
+    'bm34_sizes',
+    'bm51_drop',
+    'bm513_newyear',
+  ];
 
-const activeLesson=()=>{let d=today(),n=d.getHours()*60+d.getMinutes(),arr=lessons(d,parity(d)),current=arr.find(l=>minutes(l.start)<=n&&n<minutes(l.end)),next=arr.find(l=>minutes(l.start)>n),prev=[...arr].reverse().find(l=>minutes(l.end)<=n),isBreak=!current&&!!prev&&!!next&&n>=minutes(prev.end)&&n<minutes(next.start),dayEnd=arr.length?arr[arr.length-1].end:null;return {current,next,prev,isBreak,dayEnd,lesson:current||next,n}};
-const done=t=>['Готово','Сдано','Принято'].includes(t.status),total=k=>data.scores.filter(s=>s.sub===k).reduce((n,s)=>n+(Number(s.value)||0),0);
-const weekday=d=>d.toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'}),dmy=s=>s?new Date(s+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'short'}):'Дата уточняется';
-const btn=(label,act,cls='')=>`<button class="btn ${cls}" data-action="${act}">${label}</button>`;
-const section=(title,sub='')=>`<div class="section-head"><h2>${title}</h2><span class="small muted">${sub}</span></div>`;
-function head(){return !['home','schedule','tasks','study','profile'].includes(ui.page)?`<div class="native-back-row"><button class="context-back" data-action="back" aria-label="Назад">${I('back',20)} Назад</button></div>`:''}
+  const allKeys = [...keys, ...uiBackupKeys],
+    store = BMStore.create(allKeys);
+  const { read, put } = store;
+  let stale = false;
+  function guardWarning(msg) {
+    const bar = document.getElementById('write-error') || document.createElement('div');
+    bar.id = 'write-error';
+    bar.className = 'release-alert';
+    bar.setAttribute('role', 'alert');
+    bar.textContent = msg;
+    const button = document.createElement('button');
+    button.textContent = 'Скачать данные';
+    button.onclick = () => backup();
+    bar.append(button);
+    const reload = document.createElement('button');
+    reload.textContent = 'Перечитать';
+    reload.onclick = () => {
+      if (confirm('Перечитать сохранённые данные? Незавершённый ввод будет потерян.')) location.reload();
+    };
+    bar.append(reload);
+    document.body.append(bar);
+  }
+  window.addEventListener('storage', (ev) => {
+    if (!ev.key || allKeys.includes(ev.key) || ev.key === 'bm521_auth') {
+      stale = true;
+      guardWarning('Данные изменились в другой вкладке. Перечитай их перед правкой.');
+    }
+  });
+  window.addEventListener('error', (ev) => {
+    if (
+      ev.error?.name === 'QuotaExceededError' ||
+      /Запись остановлена|Проверь данные раздела/.test(ev.message)
+    ) {
+      ev.preventDefault();
+      guardWarning('Не сохранено. Проверь место на устройстве и другие вкладки.');
+    }
+  });
+  if (store.corrupt.size)
+    guardWarning(
+      'Не удалось прочитать разделы ' +
+        [...store.corrupt].join(', ') +
+        '. Исходные данные сохранены. Обмен остановлен.',
+    );
+  const { today, daysBetween, smartEffective } = BMSchedule;
+  const cloud = window.BMCloud.create({
+    storage: localStorage,
+    keys: [...keys, ...uiBackupKeys],
+    confirm: (message) => window.confirm(message),
+    canApply: () =>
+      !stale &&
+      !ui.sheet &&
+      !document.querySelector('form[data-dirty]') &&
+      !focusRunning &&
+      !document.activeElement?.matches('input,textarea,select,[contenteditable]') &&
+      (!document.querySelector('dialog[open]') || !!document.querySelector('#bm-cloud-info')),
+    changed: (st) => {
+      const el = document.getElementById('bm-cloud-status');
+      if (el) el.textContent = st.status;
+      document
+        .querySelectorAll('[data-cloud-sync],[data-cloud-logout]')
+        .forEach((x) => (x.disabled = st.busy));
+      const d = document.getElementById('bm-cloud-info');
+      if (d) d.textContent = st.status;
+    },
+    apply: store.apply,
+    validateSnapshot: store.validate,
+    blocked: () => stale || !!store.corrupt.size,
+  });
+  function cloudDialog() {
+    const st = cloud.state();
+    const d = smartDialog(
+      'Облачная синхронизация',
+      `<p id="bm-cloud-info" class="sub">${e(st.status)}</p>${st.connected ? `<p>${e(st.email)}</p><button class="btn primary" data-cloud-sync>Синхронизировать сейчас</button><button class="btn" data-cloud-logout>Отключить облако</button><button class="btn" data-cloud-backup>Скачать копию до загрузки из облака</button><button type="button" class="btn" data-action="remote-copy">Облачная копия до конфликта</button>` : `<form><label>Почта<input name="email" type="email" autocomplete="username" required></label><label>Пароль<input name="password" type="password" autocomplete="current-password" required></label><button class="btn primary" type="submit">Войти</button></form>`}<p class="sub">Пропуск и учебники остаются на устройстве. Фото заданий, аватар и фон входят в обмен. Перед загрузкой облачных данных сохраняется локальная копия. При конфликте автоматическая перезапись останавливается. Первый обмен требует подтверждения.</p>`,
+      async (v, f, dialog) => {
+        const b = f.querySelector('button');
+        b.disabled = true;
+        try {
+          await cloud.login(v.email, v.password);
+          dialog.close();
+          cloudDialog();
+          await cloud.sync(true);
+        } catch (err) {
+          dialog.querySelector('#bm-cloud-info').textContent = err.message;
+        } finally {
+          f.reset();
+          b.disabled = false;
+        }
+      },
+    );
+    d.querySelector('[data-cloud-sync]')?.addEventListener('click', () => cloud.sync(true));
+    d.querySelector('[data-cloud-backup]')?.addEventListener('click', () => {
+      const raw = localStorage.getItem('bm521_before_pull');
+      if (!raw) return toast('Копии пока нет');
+      let o;
+      try {
+        o = JSON.parse(raw);
+        store.validate(o.storage);
+      } catch {
+        return toast('Копия повреждена');
+      }
+      const url = URL.createObjectURL(
+          new Blob([JSON.stringify({ format: 'moya-baumanka-backup', version: 1, ...o })], {
+            type: 'application/json',
+          }),
+        ),
+        a = document.createElement('a');
+      a.href = url;
+      a.download = 'baumanka-before-cloud.json';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    });
+    d.querySelector('[data-cloud-logout]')?.addEventListener('click', () => {
+      cloud.logout();
+      d.close();
+      renderPreservingPosition();
+    });
+  }
+  setInterval(() => {
+    if (
+      !document.hidden &&
+      navigator.onLine &&
+      !document.querySelector('dialog[open]') &&
+      !document.activeElement?.matches('input,textarea,select,[contenteditable]') &&
+      !ui.sheet
+    )
+      cloud.sync();
+  }, 60000);
+  let data = {
+    tasks: read('btasks', store.corrupt.has('btasks') ? [] : seed.initialTasks),
+    scores: read('bscores', store.corrupt.has('bscores') ? [] : seed.initialScores),
+    pe: read('bpe', { visits: 18, points: 38 }),
+    exams: read('bauman_exams_v4', store.corrupt.has('bauman_exams_v4') ? [] : seed.initialExams),
+    changes: read('baumanka_v11_changes', []),
+    prep: read('baumanka_v11_prep', {}),
+    dashboard: read('baumanka_v11_dashboard', {
+      timer: true,
+      deadlines: true,
+      stats: true,
+      exams: true,
+      calendar: true,
+    }),
+    name: read('bauman_profile_name_v1', 'Александр'),
+    avatar: read('bauman_avatar_v1', null),
+  };
+  let customLessons = read('baumanka_custom_lessons_v2052', []);
+  if (!Array.isArray(customLessons)) customLessons = [];
+  const defaultSubjectColors = {
+    aip: '#4da3ff',
+    ang: '#a78bfa',
+    eng: '#34d399',
+    hist: '#f59e0b',
+    math: '#f472b6',
+    draw: '#fb923c',
+    theory: '#38bdf8',
+    intro: '#818cf8',
+    pe: '#4ade80',
+    utt: '#facc15',
+  };
+  let subjectColors = read('baumanka_subject_colors_v33', {});
+  if (!subjectColors || typeof subjectColors !== 'object') subjectColors = {};
+  const subColor = (k) => subjectColors[k] || defaultSubjectColors[k] || '#4da3ff';
+  let examQuestions = read('baumanka_exam_questions_v33', []);
+  if (!Array.isArray(examQuestions)) examQuestions = [];
+  let hiddenWidgets = read('baumanka_widgets_hidden_v33', []);
+  if (!Array.isArray(hiddenWidgets)) hiddenWidgets = [];
+  let qFilter = { sub: 'all', search: '' };
+  let calFilter = 'all';
+  let controlsCal = today(),
+    controlsSelected = today();
+  let tempTaskPhotos = null;
+  let notifiedLessons = {};
+  const isExamMode = () => localStorage.getItem('baumanka_exam_mode_v33') === '1';
+  const isNotifyOn = () => localStorage.getItem('baumanka_notify_v33') === '1';
+  function toggleExamMode() {
+    const next = !isExamMode();
+    store.raw('baumanka_exam_mode_v33', next ? '1' : '0');
+    render();
+    toast(next ? 'Экзаменационный режим включён' : 'Экзаменационный режим выключен');
+  }
+  async function toggleNotify() {
+    if (isNotifyOn()) {
+      store.raw('baumanka_notify_v33', '0');
+      render();
+      toast('Уведомления о парах отключены');
+      return;
+    }
+    if ('Notification' in window && Notification.permission === 'default') {
+      try {
+        await Notification.requestPermission();
+      } catch {}
+    }
+    store.raw('baumanka_notify_v33', '1');
+    render();
+    toast('Уведомления о начале пары включены (за 10 мин)');
+  }
+  function checkLessonNotifications() {
+    if (!isNotifyOn() || store.corrupt.has('bm52_notices')) return;
+    const d = today(),
+      iso = dateISO(d),
+      n = d.getHours() * 60 + d.getMinutes(),
+      arr = lessons(d, parity(d));
+    for (const l of arr) {
+      const diff = minutes(l.start) - n,
+        key = iso + '_' + l.start + '_' + l.sub;
+      if (
+        diff > 0 &&
+        diff <= 10 &&
+        !notifiedLessons[key] &&
+        !read('bm52_notices', []).some((x) => x.key === key)
+      ) {
+        notifiedLessons[key] = true;
+        const title = `Скоро пара: ${S[l.sub] || l.sub}`,
+          body = `Начало в ${l.start}${l.room ? ' · ауд. ' + l.room : ''}`;
+        put(
+          'bm52_notices',
+          [{ key, title, body, at: new Date().toISOString() }, ...read('bm52_notices', [])].slice(0, 200),
+        );
+        if ('Notification' in window && Notification.permission === 'granted') {
+          try {
+            new Notification(title, { body });
+          } catch {
+            toast(`${title} (${l.start})`);
+          }
+        } else {
+          toast(`${title} (${l.start})`);
+        }
+      }
+    }
+  }
+  function toggleWidgetHidden(id) {
+    if (hiddenWidgets.includes(id)) hiddenWidgets = hiddenWidgets.filter((x) => x !== id);
+    else hiddenWidgets.push(id);
+    put('baumanka_widgets_hidden_v33', hiddenWidgets);
+    renderPreservingPosition();
+  }
 
-function pureNavPage(){return ['home','schedule','tasks','study','profile'].includes(ui.page)?ui.page:['settings','fun','hamster','wardrobe','horoscope'].includes(ui.page)?'profile':['calendar'].includes(ui.page)?'schedule':'study'}
-function dockPages(){return dockMode==='study'?['study','subjects','questions','profile']:['home','schedule','tasks','profile']}
-let dockMode=read('bm61_mode','today')==='study'?'study':'today';
-if(dockMode==='study')ui.page='study';
-let settingsCategory='';
-function dockIndex(){return dockMode==='study'?(ui.page==='profile'||['settings','fun','hamster','wardrobe','horoscope'].includes(ui.page)?3:ui.page==='subjectDetail'||ui.study==='subjects'?1:ui.study==='questions'?2:0):Math.max(0,dockPages().indexOf(pureNavPage()))}
-function dockRoute(p){if(p==='subjects'||p==='questions')changeStudyTab(p);else changePage(p)}
-function nav(){const pages=dockPages(),idx=dockIndex();return `<nav class="nav" aria-label="Основные разделы"><div class="nav-indicator" style="transform:translateX(${idx*100}%)"></div>${pages.map((p,i)=>`<button data-action="dock:${p}" class="${idx===i?'active':''}" aria-label="${(dockMode==='study'?['Учёба','Дисциплины','Тренажёры','Профиль']:['Главная','Расписание','Задания','Профиль'])[i]}" aria-current="${idx===i?'page':'false'}">${I(({subjects:'book',questions:'softTasks',schedule:'softSchedule',tasks:'softTasks',profile:'softProfile',study:'softStudy'})[p]||p)}</button>`).join('')}</nav><button class="dock-plus" data-action="dockquick" aria-label="Быстрые действия">${I('plus')}</button><button class="dock-handle" data-action="dockexpand" aria-label="Развернуть панель"></button>`}
-function dockHeader(){return `<div class="dock-mode"><button data-action="dockmode:today" aria-pressed="${dockMode==='today'}">Сегодня</button><button data-action="dockmode:study" aria-pressed="${dockMode==='study'}">Учёба</button></div>`}
-function desktopNav(){const mainItems=[['home','Главная','page:home'],['schedule','Расписание','page:schedule'],['tasks','Задания','page:tasks'],['calendar','Календарь','page:calendar']];const studyItems=[['chart','Успеваемость','study:scores'],['study','Сессия','study:exams'],['book','Вопросы к экзам.','study:questions'],['tasks','Календарь РК/КР','page:controls'],['book','Предметы','study:subjects'],['book','Заметки','study:notes'],['clock','Фокус-таймер','study:focus'],['clock','Физкультура','page:pe'],['book','Начерталка','nachert']];const extraItems=[['sun','Отдых','page:fun'],['profile','Профиль','page:profile']];const renderItem=([icon,label,act])=>{const sel=act==='page:'+ui.page||(ui.page==='study'&&act==='study:'+ui.study)||(act==='nachert'&&ui.page==='nachert');return `<button aria-label="${label}" title="${label}" class="${sel?'selected':''}" data-action="${act}">${I(icon,19)}<span>${label}</span></button>`};const curTheme=effectiveTheme();const isLight=['light','sand'].includes(curTheme);const autoOn=isAutoSeason();return `<aside id="bm-desktop"><div class="bm-brand">${I('study',30)}<div><strong>Моя Бауманка</strong><small>МГТУ им. Н. Э. Баумана</small></div></div><div class="bm-nav-group">${mainItems.map(renderItem).join('')}</div><div class="bm-nav-label">Учёба</div><div class="bm-nav-group">${studyItems.map(renderItem).join('')}</div><div class="bm-nav-footer"><button class="${isExamMode()?'selected':''}" data-action="exammode">${I('study',18)}<span>${isExamMode()?'Выйти из сессии':'Режим экзаменов'}</span></button>${extraItems.map(renderItem).join('')}<button class="bm-theme-quick" data-action="quicktheme" title="Переключить светлую/тёмную тему">${I(isLight?'sun':'settings',18)}<span>${autoOn?'Сезон: '+seasonLabels[getSeasonTheme()]:(isLight?'Тёмная тема':'Светлая тема')}</span></button></div></aside>`}
-function controlsPage(){
- const isCtrl=x=>/рк|кр|контроль|рубеж|зач[её]т/i.test(String(x.type||'')+' '+String(x.subject||''));
- const ctrls=data.exams.filter(isCtrl).sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999'));
- const d=controlsCal,y=d.getFullYear(),m=d.getMonth(),first=(new Date(y,m,1).getDay()+6)%7,last=new Date(y,m+1,0).getDate();
- const sel=dateISO(controlsSelected),dayItems=ctrls.filter(x=>x.date===sel);
- return `<div class="page v2-screen"><div class="v2-page-heading"><div><span class="v2-overline">КОНТРОЛЬНЫЕ ТОЧКИ</span><h2>Календарь РК, КР и зачётов</h2><p>${ctrls.length} мероприятий в списке</p></div><button class="v2-add" data-action="sheet:exam" aria-label="Добавить контрольную">${I('plus')}</button></div>
- <div class="panel"><div class="between" style="margin-bottom:14px">${btn('←','ctrlmonth:-1')}<strong>${d.toLocaleDateString('ru-RU',{month:'long',year:'numeric'})}</strong>${btn('→','ctrlmonth:1')}</div><div class="calendar">${['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(x=>`<div class="weeklabel">${x}</div>`).join('')}${Array.from({length:first},()=>'<button class="day" disabled></button>').join('')}${Array.from({length:last},(_,i)=>{let v=new Date(y,m,i+1),s=dateISO(v),has=ctrls.some(x=>x.date===s);return `<button class="day ${s===sel?'active':''} ${has?'has has-ctrl':''}" data-action="ctrlselect:${s}">${i+1}</button>`}).join('')}</div></div>
- ${section(weekday(controlsSelected),`${dayItems.length} событий`)}<div class="list">${dayItems.map(x=>`<div class="list-row"><span class="symbol">${I('tasks')}</span><div class="body"><strong>${e(x.subject)}</strong><small>${e(x.type||'РК')} · ${e(x.time||'Время уточняется')} ${x.room?'· '+e(x.room):''}</small></div><button class="btn" data-action="examedit:${e(x.id)}">${I('settings',16)}</button></div>`).join('')||'<div class="empty">На эту дату РК, КР и зачётов нет</div>'}</div>
- ${section('Все ближайшие РК, КР и зачёты',`${ctrls.length} всего`)}<div class="list">${ctrls.map(x=>`<div class="list-row"><span class="symbol">${I('book')}</span><div class="body"><strong>${e(x.subject)}</strong><small>${e(x.type)} · ${dmy(x.date)} ${e(x.time||'')} ${x.room?'· '+e(x.room):''}</small></div><button class="btn" data-action="examedit:${e(x.id)}">${I('settings',16)}</button></div>`).join('')||'<div class="empty">Пока нет отмеченных РК, КР или зачётов. Нажми «+», чтобы добавить.</div>'}</div></div>`;
-}
-function pePage(){return `<div class="page"><h2>Физкультура</h2><div class="panel form-grid"><label>Посещения<input class="input" type="number" min="0" data-pe="visits" value="${Number(data.pe.visits)||0}"></label><label>Баллы<input class="input" type="number" min="0" data-pe="points" value="${Number(data.pe.points)||0}"></label></div></div>`}
-const bentoWidgetIds=['live','schedule','stats','tasks','weather','shortcuts'];
-const bentoLayoutKey='baumanka_bento_layout_v223';
-let bentoEditMode=false;
-function bentoOrder(){const saved=read(bentoLayoutKey,[]);return Array.isArray(saved)&&saved.length===bentoWidgetIds.length&&new Set(saved).size===bentoWidgetIds.length&&saved.every(x=>bentoWidgetIds.includes(x))?saved:bentoWidgetIds.slice()}
-function bentoMove(from,to){if(from===to||!bentoWidgetIds.includes(from)||!bentoWidgetIds.includes(to))return;const a=bentoOrder(),old=a.indexOf(from),target=a.indexOf(to);a.splice(old,1);a.splice(target,0,from);const widgets=[...document.querySelectorAll('[data-bento-widget]')];
- const previous=widgets.map(w=>w.getBoundingClientRect());put(bentoLayoutKey,a);
- widgets.forEach(w=>w.style.order=String(a.indexOf(w.dataset.bentoWidget)+1));
- if(!matchMedia('(prefers-reduced-motion:reduce)').matches){
-   const next=widgets.map(w=>w.getBoundingClientRect());
-   widgets.forEach((w,i)=>{w.getAnimations().forEach(animation=>animation.cancel());w.animate([{transform:'translate('+(previous[i].x-next[i].x)+'px,'+(previous[i].y-next[i].y)+'px)'},{transform:'none'}],{duration:220,easing:'ease-out'})});
- }}
-function applyBentoLayout(){const root=document.querySelector('.bento-home');if(!root)return;root.classList.toggle('bento-editing',bentoEditMode);const order=bentoOrder();root.querySelectorAll('[data-bento-widget]').forEach(el=>{el.style.order=String(order.indexOf(el.dataset.bentoWidget)+1);el.setAttribute('draggable',bentoEditMode?'true':'false');if(bentoEditMode){const title={stats:'Показатели',live:'Текущая пара',weather:'Погода и следующая пара',tasks:'Задания',schedule:'Расписание',shortcuts:'Быстрый доступ'}[el.dataset.bentoWidget];let handle=document.createElement('div');handle.className='bento-drag-handle';handle.setAttribute('role','button');handle.setAttribute('tabindex','0');handle.setAttribute('aria-label','Перетащить: '+title);const isH=hiddenWidgets.includes(el.dataset.bentoWidget);handle.innerHTML=`<span>⠿ ${title}</span><button type="button" class="bento-eye-btn" data-action="widgettoggle:${el.dataset.bentoWidget}">${isH?'Показать':'Скрыть'}</button>`;el.prepend(handle)}})}
-function home(){
- const now=today(),a=activeLesson(),l=a.lesson,all=lessons(now,parity(now)),n=a.n;
- const tasks=data.tasks.filter(t=>!done(t)).sort((x,y)=>(x.date||'9999').localeCompare(y.date||'9999'));
- const todayTasks=tasks.filter(t=>t.date===dateISO(now));
- const week=parity(now)===0?'Числитель':'Знаменатель';
- const room=l?e(l.room||'Аудитория уточняется'):'';
- const liveAction=l?`subjectpage:${e(l.sub)}`:'page:schedule';
- const fmtDelta=m=>m>=60?Math.floor(m/60)+' ч '+m%60+' мин':m+' мин';
- let stateText='Свободное время',countdownText='Свободно',countdownSub='на сегодня',progress=0,subLine='Занятия завершены · открыть расписание';
- if(a.current&&l){
-   const d=Math.max(0,minutes(l.end)-n);
-   stateText='Текущая пара';countdownText=fmtDelta(d);countdownSub='до окончания';
-   progress=Math.max(0,Math.min(100,100*(n-minutes(l.start))/Math.max(1,minutes(l.end)-minutes(l.start))));
-   subLine=`${e(l.start)} – ${e(l.end)} · ${room}`;
- }else if(a.isBreak&&a.next&&a.prev){
-   const d=Math.max(0,minutes(a.next.start)-n);
-   stateText='Перемена';countdownText=fmtDelta(d);countdownSub='до конца перемены';
-   progress=Math.max(0,Math.min(100,100*(n-minutes(a.prev.end))/Math.max(1,minutes(a.next.start)-minutes(a.prev.end))));
-   subLine=`Далее в ${e(a.next.start)}: ${e(S[a.next.sub]||a.next.sub)} · ${e(a.next.room||'ауд. уточняется')}`;
- }else if(a.next&&l){
-   const d=Math.max(0,minutes(l.start)-n);
-   stateText='Следующая пара';countdownText=fmtDelta(d);countdownSub='до начала';
-   subLine=`${e(l.start)} – ${e(l.end)} · ${room}`;
- }
- const dayEndLabel=a.dayEnd?`Конец дня в ${e(a.dayEnd)}`:'Сегодня выходной';
- const dayEndLeft=a.dayEnd&&minutes(a.dayEnd)>n?` · осталось ${fmtDelta(minutes(a.dayEnd)-n)}`:'';
- if(isExamMode()){
-   const sortedExams=[...data.exams].sort((x,y)=>(x.date||'9999').localeCompare(y.date||'9999'));
-   const nextExam=sortedExams.find(x=>x.date&&x.date>=dateISO(now))||sortedExams[0];
-   const daysTo=nextExam?.date?Math.max(0,Math.ceil((new Date(nextExam.date+'T09:00:00')-now)/86400000)):null;
-   const learnedQ=examQuestions.filter(q=>q.done).length;
-   return `<div class="page live-dashboard bento-home native-dashboard exam-mode-home">
-    <header class="native-mast"><div><span class="native-date">ЭКЗАМЕНАЦИОННЫЙ РЕЖИМ · ${e(now.toLocaleDateString('ru-RU',{day:'numeric',month:'long'}))}</span><h2>Сессия</h2></div><div class="native-mast-actions"><button class="native-season-pill" data-action="exammode">Обычный режим</button><button class="native-profile" data-action="page:profile" aria-label="Профиль">${data.avatar?`<img src="${e(data.avatar)}" alt="">`:I('user',21)}</button></div></header>
-    <section class="ld-live-card native-live"><div class="native-live-title"><span class="native-live-dot"></span><span>Ближайший экзамен</span><span class="native-fraction">${sortedExams.length} в сессии</span></div><div class="native-live-main"><div class="native-subject"><h3>${nextExam?e(nextExam.subject):'Экзамены не добавлены'}</h3><p>${nextExam?`${e(nextExam.type||'Экзамен')} · ${dmy(nextExam.date)} ${e(nextExam.time||'')} ${nextExam.room?'· '+e(nextExam.room):''}`:'Добавь даты в разделе «Сессия»'}</p></div><div class="native-timer"><strong>${daysTo!==null?(daysTo===0?'Сегодня':daysTo+' дн.'):'—'}</strong><small>${daysTo!==null?'до экзамена':'нет даты'}</small></div></div></section>
-    <section class="ld-stats native-stats"><button class="ld-stat" data-action="study:questions">${I('book',23)}<strong>${learnedQ}/${examQuestions.length}</strong><span>вопросов<br>выучено</span></button><button class="ld-stat" data-action="study:prep">${I('tasks',23)}<strong>${Object.values(data.prep).flat().filter(x=>x.done).length}</strong><span>тем<br>повторено</span></button><button class="ld-stat" data-action="page:controls">${I('schedule',23)}<strong>${sortedExams.length}</strong><span>экзаменов<br>и зачётов</span></button></section>
-    <section class="ld-schedule-card native-schedule"><div class="native-card-head"><h3>График сессии</h3><button data-action="study:exams" aria-label="Все экзамены">${I('arrow',20)}</button></div><div class="native-schedule-list">${sortedExams.map(x=>`<button class="native-schedule-row" data-action="examedit:${e(x.id)}"><time>${dmy(x.date)}</time><span>${e(x.subject)}</span><span class="native-row-state">${e(x.time||'—')}</span></button>`).join('')||'<p class="native-empty">Список пуст</p>'}</div></section>
-    <section class="ld-task-card native-tasks"><div class="native-card-head"><h3>База вопросов</h3><div class="native-head-actions"><button data-action="sheet:question" aria-label="Добавить вопрос">${I('plus',18)}</button><button data-action="study:questions" aria-label="Все вопросы">${I('arrow',18)}</button></div></div><div class="native-task-list">${examQuestions.slice(0,5).map(q=>`<div class="native-task-row native-task-item"><button type="button" class="native-checkbox native-task-check ${q.done?'is-checked':''}" data-action="qtoggle:${e(q.id)}">${q.done?'✓':''}</button><button type="button" class="native-task-open" data-action="qedit:${e(q.id)}"><strong>${e(q.text)}</strong><small>${e(S[q.sub]||q.sub)}</small></button></div>`).join('')||'<p class="native-empty">Добавь первые экзаменационные вопросы</p>'}</div></section>
+  let lastSnapshot = 0;
+  function snapshotLocal() {
+    if (Date.now() - lastSnapshot < 300000 || store.corrupt.size) return;
+    lastSnapshot = Date.now();
+    BMStore.checkpoint(store.snapshot(), 'auto').catch(() => {
+      lastSnapshot = 0;
+    });
+  }
+  const sections = () => [
+    ['btasks', data.tasks],
+    ['bscores', data.scores],
+    ['bpe', data.pe],
+    ['bauman_exams_v4', data.exams],
+    ['baumanka_v11_changes', data.changes],
+    ['baumanka_v11_prep', data.prep],
+    ['baumanka_v11_dashboard', data.dashboard],
+    ['bauman_profile_name_v1', data.name],
+    ['bauman_avatar_v1', data.avatar],
+    ['baumanka_custom_lessons_v2052', customLessons],
+  ];
+  let saved = new Map(sections().map(([k, v]) => [k, JSON.stringify(v)]));
+  function persist(extra = {}) {
+    const changes = { ...extra };
+    for (const [k, v] of sections()) {
+      const raw = JSON.stringify(v);
+      if (raw !== saved.get(k)) changes[k] = raw;
+    }
+    if (!Object.keys(changes).length) return;
+    try {
+      store.commit(changes);
+    } catch (err) {
+      const values = [...saved.values()].map((s) => JSON.parse(s));
+      [
+        data.tasks,
+        data.scores,
+        data.pe,
+        data.exams,
+        data.changes,
+        data.prep,
+        data.dashboard,
+        data.name,
+        data.avatar,
+        customLessons,
+      ] = values;
+      guardWarning('Сохранить не удалось. Проверь свободное место и изменения в другой вкладке.');
+      throw err;
+    }
+    for (const k in changes) if (saved.has(k)) saved.set(k, changes[k]);
+    snapshotLocal();
+  }
+
+  const hamsterSkins = [
+    { id: 'classic', name: 'Классический', price: 0 },
+    { id: 'chibis', name: 'Чибис', price: 0, path: 'chibis.jpeg' },
+    { id: 'siply', name: 'Сиплый', price: 0, path: 'siply.jpeg' },
+    { id: 'basmach', name: 'Басмач', price: 0, path: 'basmach.jpeg' },
+    { id: 'sych', name: 'Сыч', price: 0, path: 'sych.jpeg' },
+    { id: 'shershavy', name: 'Шершавый', price: 0, path: 'shershavy.jpeg' },
+  ];
+  const hamsterSkinKey = 'baumanka_hamster_skin_v181';
+  function hamsterOwned() {
+    return hamsterSkins.map((s) => s.id);
+  }
+  function hamsterCurrent() {
+    const id = localStorage.getItem(hamsterSkinKey) || 'classic';
+    return hamsterOwned().includes(id)
+      ? hamsterSkins.find((s) => s.id === id) || hamsterSkins[0]
+      : hamsterSkins[0];
+  }
+  function hamsterFace() {
+    const skin = hamsterCurrent();
+    return skin.path
+      ? `<img class="hamster-real-photo" src="${skin.path}" alt="${e(skin.name)}" draggable="false">`
+      : `<span class="hamster-face"><span class="hamster-ear left"></span><span class="hamster-ear right"></span><span class="hamster-eye left"></span><span class="hamster-eye right"></span><span class="hamster-nose"></span><span class="hamster-cheek left"></span><span class="hamster-cheek right"></span><span class="hamster-mouth">ω</span></span>`;
+  }
+  function hamsterWardrobe() {
+    const owned = hamsterOwned(),
+      current = hamsterCurrent().id;
+    return `<div class="hamster-wardrobe"><div class="between"><h3>Гардероб · Братва</h3><span class="pill">${owned.length} скинов</span></div><p class="sub">Сейчас выбран · ${e(hamsterCurrent().name)}</p><div class="hamster-skins">${hamsterSkins.map((s) => `<div class="hamster-skin-card ${s.id === current ? 'equipped' : ''}"><div class="hamster-skin-preview">${s.path ? `<img src="${s.path}" alt="${e(s.name)}" loading="lazy">` : '🐹'}</div><strong>${e(s.name)}</strong><small>Бесплатно</small><button type="button" class="btn" data-action="hamsterskin:${e(s.id)}" ${s.id === current ? 'disabled' : ''}>${s.id === current ? 'Выбран' : 'Выбрать'}</button></div>`).join('')}</div><p class="sub">Все скины бесплатны.</p></div>`;
+  }
+  let fun = {
+    taps: Math.max(0, Number(read('baumanka_fun_hamster_taps', '0'))),
+    sign: localStorage.getItem('baumanka_fun_sign') || 'Овен',
+  };
+  let taskView = { query: '', tools: false, tab: 'active', subject: 'all', sort: 'date' };
+  let notes = read('baumanka_notes_v19', []);
+  if (!Array.isArray(notes)) notes = [];
+  let focus = read('baumanka_focus_v19', { sessions: [], duration: 25 });
+  if (!focus || !Array.isArray(focus.sessions)) focus = { sessions: [], duration: 25 };
+  let focusRunning = false,
+    focusUntil = 0,
+    focusLeft = 0;
+  const backStack = [];
+  const scrollPositions = {};
+  let previousTask = null;
+  const compactPrefs = () => read('bm34_ui', { density: 'compact', empty: true });
+  const routeKey = () =>
+    [ui.page, ui.page === 'study' ? ui.study : ui.page === 'subjectDetail' ? ui.subject : ''].join(':');
+  let ui = {
+    subject: null,
+    page: 'home',
+    study: 'hub',
+    date: today(),
+    calendar: today(),
+    selected: today(),
+    expanded: null,
+    sheet: null,
+    week: null,
+    weather: 'Погода…',
+    weatherCode: null,
+  };
+  const icons = {
+    bell: '<path d="M4 17h16c-2-2-2-4-2-7a6 6 0 0 0-12 0c0 3 0 5-2 7ZM10 20a2 2 0 0 0 4 0"/>',
+    search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',
+    home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
+    schedule:
+      '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M8 2v4M16 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01"/>',
+    tasks: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m7 12 3 3 7-8"/>',
+    study: '<path d="m2 10 10-6 10 6-10 6zM6 13v5c4 3 8 3 12 0v-5M22 10v7"/>',
+    calendar:
+      '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M8 2v4M16 2v4M3 10h18M7 15h4v4H7z"/>',
+    back: '<path d="m15 18-6-6 6-6"/>',
+    chevron: '<path d="m6 9 6 6 6-6"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    cloud: '<path d="M20 17a4 4 0 0 0-1-7.9A7 7 0 0 0 5 11a4 4 0 0 0 0 8h14"/>',
+    settings:
+      '<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"/>',
+    download: '<path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/>',
+    user: '<circle cx="12" cy="7" r="4"/><path d="M4.2 21v-2a7.8 7.8 0 0 1 15.6 0v2"/>',
+    profile: '<circle cx="12" cy="7" r="4"/><path d="M4.2 21v-2a7.8 7.8 0 0 1 15.6 0v2"/>',
+    check: '<path d="m4 12 5 5L20 6"/>',
+    book: '<path d="M4 4h12a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3zM7 4v16"/>',
+    chart: '<path d="M4 20V4M4 20h17M8 15l4-4 4 2 4-7"/>',
+    arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
+    trash: '<path d="M4 7h16M9 7V4h6v3M7 7l1 14h8l1-14M10 11v7m4-7v7"/>',
+  };
+  Object.assign(icons, {
+    softSchedule:
+      '<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4m8-4v4M3 9h18M7 14h10m-10 3h6"/>',
+    softTasks:
+      '<rect x="5" y="5" width="14" height="16" rx="3"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 11h6m-6 4h6m-6 3h4"/>',
+    softProfile:
+      '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="9" r="3"/><path d="M6 19v-1a6 6 0 0 1 12 0v1"/>',
+    softStudy: '<path d="M4 20v-5m5 5V11m5 9V7m5 13V3"/>',
+    game: '<rect x="3" y="7" width="18" height="12" rx="5"/><path d="M7 13h6m-3-3v6m6-4h.01m2 3h.01"/>',
+    qr: '<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM21 14v7h-7m3-4h4"/>',
+    pencil: '<path d="m4 16 12-12 4 4L8 20H4zM14 6l4 4"/>',
+    shirt: '<path d="m8 3-5 3 2 6 3-1v10h8V11l3 1 2-6-5-3a4 4 0 0 1-8 0z"/>',
+    orbit:
+      '<circle cx="12" cy="12" r="6"/><ellipse cx="12" cy="12" rx="11" ry="4" transform="rotate(-35 12 12)"/>',
+  });
+  const I = (name, size) =>
+    `<svg class="icon" ${size ? `style="width:${size}px;height:${size}px"` : ''} viewBox="0 0 24 24" aria-hidden="true">${icons[name] || icons.book}</svg>`;
+  const e = (s) =>
+    String(s ?? '').replace(
+      /[&<>"']/g,
+      (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+    );
+  const dateISO = (d) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
+    add = (d, n) => {
+      let v = new Date(d);
+      v.setDate(v.getDate() + n);
+      return v;
+    },
+    minutes = (t) => {
+      let [h, m] = String(t || '0:0')
+        .split(':')
+        .map(Number);
+      return h * 60 + m;
+    };
+  // Existing schedule uses parity 0 for numerator. Anchor: 2026-11-11 was numerator.
+  const parity = (d) => ((Math.floor(daysBetween(dateISO(d), '2026-11-09') / 7) % 2) + 2) % 2;
+
+  const baseLessons = (d, p = ui.week ?? parity(d)) => {
+    const wd = d.getDay();
+    let arr = (seed.schedule[wd] || {})[p] || [];
+    const extra = customLessons.filter((x) => x.day === wd && x.parity === p);
+    return [...arr, ...extra]
+      .map((x, i) => {
+        let c = x.id ? null : data.changes.find((z) => z.date === dateISO(d) && Number(z.index) === i);
+        const slot = x.id ? 'custom:' + x.id : 'base:' + wd + ':' + p + ':' + i;
+        const item = { ...x, _slot: slot };
+        return c?.mode === 'cancel'
+          ? null
+          : c?.mode === 'move'
+            ? {
+                ...item,
+                start: c.start || x.start,
+                end: c.end || x.end,
+                room: c.room || x.room,
+                building: c.building || x.building,
+              }
+            : item;
+      })
+      .filter(Boolean)
+      .sort((a, b) => minutes(a.start) - minutes(b.start));
+  };
+
+  // Smart Campus: append-only scheduling rules; original schedule and historical entries are preserved.
+  const lessons = (d, p = parity(d)) =>
+    smartEffective(baseLessons(d, p), read('bm52_rules', []), dateISO(d), d.getDay(), p);
+
+  const activeLesson = () => {
+    let d = today(),
+      n = d.getHours() * 60 + d.getMinutes(),
+      arr = lessons(d, parity(d)),
+      current = arr.find((l) => minutes(l.start) <= n && n < minutes(l.end)),
+      next = arr.find((l) => minutes(l.start) > n),
+      prev = [...arr].reverse().find((l) => minutes(l.end) <= n),
+      isBreak = !current && !!prev && !!next && n >= minutes(prev.end) && n < minutes(next.start),
+      dayEnd = arr.length ? arr[arr.length - 1].end : null;
+    return { current, next, prev, isBreak, dayEnd, lesson: current || next, n };
+  };
+  const done = (t) => ['Готово', 'Сдано', 'Принято'].includes(t.status),
+    total = (k) => data.scores.filter((s) => s.sub === k).reduce((n, s) => n + (Number(s.value) || 0), 0);
+  const weekday = (d) => d.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }),
+    dmy = (s) =>
+      s
+        ? new Date(s + 'T12:00:00').toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })
+        : 'Дата уточняется';
+  const btn = (label, act, cls = '') => `<button class="btn ${cls}" data-action="${act}">${label}</button>`;
+  const section = (title, sub = '') =>
+    `<div class="section-head"><h2>${title}</h2><span class="small muted">${sub}</span></div>`;
+  function head() {
+    return !['home', 'schedule', 'tasks', 'study', 'profile'].includes(ui.page)
+      ? `<div class="native-back-row"><button class="context-back" data-action="back" aria-label="Назад">${I('back', 20)} Назад</button></div>`
+      : '';
+  }
+
+  function pureNavPage() {
+    return ['home', 'schedule', 'tasks', 'study', 'profile'].includes(ui.page)
+      ? ui.page
+      : ['settings', 'fun', 'hamster', 'wardrobe', 'horoscope'].includes(ui.page)
+        ? 'profile'
+        : ['calendar'].includes(ui.page)
+          ? 'schedule'
+          : 'study';
+  }
+  function dockPages() {
+    return dockMode === 'study'
+      ? ['study', 'subjects', 'questions', 'profile']
+      : ['home', 'schedule', 'tasks', 'profile'];
+  }
+  let dockMode = read('bm61_mode', 'today') === 'study' ? 'study' : 'today';
+  if (dockMode === 'study') ui.page = 'study';
+  let settingsCategory = '';
+  function dockIndex() {
+    return dockMode === 'study'
+      ? ui.page === 'profile' || ['settings', 'fun', 'hamster', 'wardrobe', 'horoscope'].includes(ui.page)
+        ? 3
+        : ui.page === 'subjectDetail' || ui.study === 'subjects'
+          ? 1
+          : ui.study === 'questions'
+            ? 2
+            : 0
+      : Math.max(0, dockPages().indexOf(pureNavPage()));
+  }
+  function dockRoute(p) {
+    if (p === 'subjects' || p === 'questions') changeStudyTab(p);
+    else changePage(p);
+  }
+  function nav() {
+    const pages = dockPages(),
+      idx = dockIndex();
+    return `<nav class="nav" aria-label="Основные разделы"><div class="nav-indicator" style="transform:translateX(${idx * 100}%)"></div>${pages.map((p, i) => `<button data-action="dock:${p}" class="${idx === i ? 'active' : ''}" aria-label="${(dockMode === 'study' ? ['Учёба', 'Дисциплины', 'Тренажёры', 'Профиль'] : ['Главная', 'Расписание', 'Задания', 'Профиль'])[i]}" aria-current="${idx === i ? 'page' : 'false'}">${I({ subjects: 'book', questions: 'softTasks', schedule: 'softSchedule', tasks: 'softTasks', profile: 'softProfile', study: 'softStudy' }[p] || p)}</button>`).join('')}</nav><button class="dock-plus" data-action="dockquick" aria-label="Быстрые действия">${I('plus')}</button><button class="dock-handle" tabindex="-1" data-action="dockexpand" aria-label="Развернуть панель"></button>`;
+  }
+  function desktopNav() {
+    const mainItems = [
+      ['home', 'Главная', 'page:home'],
+      ['schedule', 'Расписание', 'page:schedule'],
+      ['tasks', 'Задания', 'page:tasks'],
+      ['calendar', 'Календарь', 'page:calendar'],
+    ];
+    const studyItems = [
+      ['softStudy', 'Обзор', 'page:study'],
+      ['chart', 'Успеваемость', 'study:scores'],
+      ['study', 'Сессия', 'study:exams'],
+      ['book', 'Вопросы к экзам.', 'study:questions'],
+      ['tasks', 'Календарь РК/КР', 'page:controls'],
+      ['book', 'Предметы', 'study:subjects'],
+      ['book', 'Заметки', 'study:notes'],
+      ['clock', 'Фокус-таймер', 'study:focus'],
+      ['clock', 'Физкультура', 'page:pe'],
+      ['book', 'Начерталка', 'nachert'],
+    ];
+    const extraItems = [
+      ['sun', 'Отдых', 'page:fun'],
+      ['profile', 'Профиль', 'page:profile'],
+    ];
+    const renderItem = ([icon, label, act]) => {
+      const sel =
+        (act === 'page:' + ui.page && (ui.page !== 'study' || ui.study === 'hub')) ||
+        (ui.page === 'study' && act === 'study:' + ui.study) ||
+        (act === 'nachert' && ui.page === 'nachert');
+      return `<button aria-label="${label}" title="${label}" class="${sel ? 'selected' : ''}" data-action="${act}">${I(icon, 19)}<span>${label}</span></button>`;
+    };
+    const curTheme = effectiveTheme();
+    const isLight = ['light', 'sand'].includes(curTheme);
+    const autoOn = isAutoSeason();
+    return `<aside id="bm-desktop"><div class="bm-brand">${I('study', 30)}<div><strong>Моя Бауманка</strong><small>МГТУ им. Н. Э. Баумана</small></div></div><div class="bm-nav-group">${mainItems.map(renderItem).join('')}</div><div class="bm-nav-label">Учёба</div><div class="bm-nav-group">${studyItems.map(renderItem).join('')}</div><div class="bm-nav-footer"><button class="${isExamMode() ? 'selected' : ''}" data-action="exammode">${I('study', 18)}<span>${isExamMode() ? 'Выйти из сессии' : 'Режим экзаменов'}</span></button>${extraItems.map(renderItem).join('')}<button class="bm-theme-quick" data-action="quicktheme" title="Переключить светлую/тёмную тему">${I(isLight ? 'sun' : 'settings', 18)}<span>${autoOn ? 'Сезон: ' + seasonLabels[getSeasonTheme()] : isLight ? 'Тёмная тема' : 'Светлая тема'}</span></button></div></aside>`;
+  }
+  function controlsPage() {
+    const isCtrl = (x) =>
+      /рк|кр|контроль|рубеж|зач[её]т/i.test(String(x.type || '') + ' ' + String(x.subject || ''));
+    const ctrls = data.exams
+      .filter(isCtrl)
+      .sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
+    const d = controlsCal,
+      y = d.getFullYear(),
+      m = d.getMonth(),
+      first = (new Date(y, m, 1).getDay() + 6) % 7,
+      last = new Date(y, m + 1, 0).getDate();
+    const sel = dateISO(controlsSelected),
+      dayItems = ctrls.filter((x) => x.date === sel);
+    return `<div class="page v2-screen"><div class="v2-page-heading"><div><span class="v2-overline">КОНТРОЛЬНЫЕ ТОЧКИ</span><h2>Календарь РК, КР и зачётов</h2><p>${ctrls.length} мероприятий в списке</p></div><button class="v2-add" data-action="sheet:exam" aria-label="Добавить контрольную">${I('plus')}</button></div>
+ <div class="panel"><div class="between" style="margin-bottom:14px">${btn('←', 'ctrlmonth:-1')}<strong>${d.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' })}</strong>${btn('→', 'ctrlmonth:1')}</div><div class="calendar">${['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map((x) => `<div class="weeklabel">${x}</div>`).join('')}${Array.from({ length: first }, () => '<button class="day" disabled></button>').join('')}${Array.from(
+   { length: last },
+   (_, i) => {
+     let v = new Date(y, m, i + 1),
+       s = dateISO(v),
+       has = ctrls.some((x) => x.date === s);
+     return `<button class="day ${s === sel ? 'active' : ''} ${has ? 'has has-ctrl' : ''}" data-action="ctrlselect:${s}">${i + 1}</button>`;
+   },
+ ).join('')}</div></div>
+ ${section(weekday(controlsSelected), `${dayItems.length} событий`)}<div class="list">${dayItems.map((x) => `<div class="list-row"><span class="symbol">${I('tasks')}</span><div class="body"><strong>${e(x.subject)}</strong><small>${e(x.type || 'РК')} · ${e(x.time || 'Время уточняется')} ${x.room ? '· ' + e(x.room) : ''}</small></div><button class="btn" data-action="examedit:${e(x.id)}">${I('settings', 16)}</button></div>`).join('') || '<div class="empty">На эту дату РК, КР и зачётов нет</div>'}</div>
+ ${section('Все ближайшие РК, КР и зачёты', `${ctrls.length} всего`)}<div class="list">${ctrls.map((x) => `<div class="list-row"><span class="symbol">${I('book')}</span><div class="body"><strong>${e(x.subject)}</strong><small>${e(x.type)} · ${dmy(x.date)} ${e(x.time || '')} ${x.room ? '· ' + e(x.room) : ''}</small></div><button class="btn" data-action="examedit:${e(x.id)}">${I('settings', 16)}</button></div>`).join('') || '<div class="empty">Пока нет отмеченных РК, КР или зачётов. Нажми «+», чтобы добавить.</div>'}</div></div>`;
+  }
+  function pePage() {
+    return `<div class="page"><h2>Физкультура</h2><div class="panel form-grid"><label>Посещения<input class="input" type="number" min="0" data-pe="visits" value="${Number(data.pe.visits) || 0}"></label><label>Баллы<input class="input" type="number" min="0" data-pe="points" value="${Number(data.pe.points) || 0}"></label></div></div>`;
+  }
+  const bentoWidgetIds = ['live', 'schedule', 'tasks', 'stats', 'weather', 'shortcuts'];
+  const bentoLayoutKey = 'baumanka_bento_layout_v223';
+  let bentoEditMode = false;
+  function bentoOrder() {
+    const saved = read(bentoLayoutKey, []);
+    return Array.isArray(saved) &&
+      saved.length === bentoWidgetIds.length &&
+      new Set(saved).size === bentoWidgetIds.length &&
+      saved.every((x) => bentoWidgetIds.includes(x))
+      ? saved
+      : bentoWidgetIds.slice();
+  }
+  function bentoMove(from, to) {
+    if (from === to || !bentoWidgetIds.includes(from) || !bentoWidgetIds.includes(to)) return;
+    const a = bentoOrder(),
+      old = a.indexOf(from),
+      target = a.indexOf(to);
+    a.splice(old, 1);
+    a.splice(target, 0, from);
+    const widgets = [...document.querySelectorAll('[data-bento-widget]')];
+    const previous = widgets.map((w) => w.getBoundingClientRect());
+    put(bentoLayoutKey, a);
+    widgets.forEach((w) => (w.style.order = String(a.indexOf(w.dataset.bentoWidget) + 1)));
+    if (!matchMedia('(prefers-reduced-motion:reduce)').matches) {
+      const next = widgets.map((w) => w.getBoundingClientRect());
+      widgets.forEach((w, i) => {
+        w.getAnimations().forEach((animation) => animation.cancel());
+        w.animate(
+          [
+            {
+              transform:
+                'translate(' + (previous[i].x - next[i].x) + 'px,' + (previous[i].y - next[i].y) + 'px)',
+            },
+            { transform: 'none' },
+          ],
+          { duration: 220, easing: 'ease-out' },
+        );
+      });
+    }
+  }
+  function applyBentoLayout() {
+    const root = document.querySelector('.bento-home');
+    if (!root) return;
+    root.classList.toggle('bento-editing', bentoEditMode);
+    const order = bentoOrder();
+    root.querySelectorAll('[data-bento-widget]').forEach((el) => {
+      el.style.order = String(order.indexOf(el.dataset.bentoWidget) + 1);
+      el.setAttribute('draggable', bentoEditMode ? 'true' : 'false');
+      if (bentoEditMode) {
+        const title = {
+          stats: 'Показатели',
+          live: 'Текущая пара',
+          weather: 'Погода и следующая пара',
+          tasks: 'Задания',
+          schedule: 'Расписание',
+          shortcuts: 'Быстрый доступ',
+        }[el.dataset.bentoWidget];
+        let handle = document.createElement('div');
+        handle.className = 'bento-drag-handle';
+        handle.setAttribute('role', 'button');
+        handle.setAttribute('tabindex', '0');
+        handle.setAttribute('aria-label', 'Перетащить: ' + title);
+        const isH = hiddenWidgets.includes(el.dataset.bentoWidget);
+        handle.innerHTML = `<span>⠿ ${title}</span><button type="button" class="bento-eye-btn" data-action="widgettoggle:${el.dataset.bentoWidget}">${isH ? 'Показать' : 'Скрыть'}</button>`;
+        el.prepend(handle);
+      }
+    });
+  }
+  function freeCaption(now) {
+    for (let i = 1; i <= 21; i++) {
+      const date = add(now, i),
+        l = lessons(date)[0];
+      if (l)
+        return (
+          'Следующая пара ' +
+          (i === 1 ? 'завтра' : dmy(dateISO(date))) +
+          ' в ' +
+          l.start +
+          ' · ' +
+          (S[l.sub] || l.sub)
+        );
+    }
+    return 'Открыть расписание';
+  }
+  function home() {
+    const now = today(),
+      a = activeLesson(),
+      l = a.lesson,
+      all = lessons(now, parity(now)),
+      n = a.n;
+    const tasks = data.tasks
+      .filter((t) => !done(t))
+      .sort((x, y) => (x.date || '9999').localeCompare(y.date || '9999'));
+    const todayTasks = tasks.filter((t) => t.date === dateISO(now));
+    const week = parity(now) === 0 ? 'Числитель' : 'Знаменатель';
+    const room = l ? e(l.room || 'Аудитория уточняется') : '';
+    const liveAction = l ? `subjectpage:${e(l.sub)}` : 'page:schedule';
+    const fmtDelta = (m) => (m >= 60 ? Math.floor(m / 60) + ' ч ' + (m % 60) + ' мин' : m + ' мин');
+    let stateText = 'Свободное время',
+      countdownText = 'Свободно',
+      countdownSub = 'на сегодня',
+      progress = 0;
+    if (a.current && l) {
+      const d = Math.max(0, minutes(l.end) - n);
+      stateText = 'Текущая пара';
+      countdownText = fmtDelta(d);
+      countdownSub = 'до окончания';
+      progress = Math.max(
+        0,
+        Math.min(100, (100 * (n - minutes(l.start))) / Math.max(1, minutes(l.end) - minutes(l.start))),
+      );
+    } else if (a.isBreak && a.next && a.prev) {
+      const d = Math.max(0, minutes(a.next.start) - n);
+      stateText = 'Перемена';
+      countdownText = fmtDelta(d);
+      countdownSub = 'до конца перемены';
+      progress = Math.max(
+        0,
+        Math.min(
+          100,
+          (100 * (n - minutes(a.prev.end))) / Math.max(1, minutes(a.next.start) - minutes(a.prev.end)),
+        ),
+      );
+    } else if (a.next && l) {
+      const d = Math.max(0, minutes(l.start) - n);
+      stateText = 'Следующая пара';
+      countdownText = fmtDelta(d);
+      countdownSub = 'до начала';
+    }
+    if (isExamMode()) {
+      const sortedExams = [...data.exams].sort(byDate);
+      const nextExam =
+        sortedExams.find((x) => examUpcoming(x, now) && /экзамен/i.test(x.type)) ||
+        sortedExams.find((x) => !x.date && x.status !== 'Сдан' && /экзамен/i.test(x.type));
+      const daysTo = nextExam?.date ? daysBetween(nextExam.date, dateISO(now)) : null;
+      const learnedQ = examQuestions.filter((q) => q.done).length;
+      return `<div class="page live-dashboard bento-home native-dashboard exam-mode-home">
+    <header class="native-mast"><div><span class="native-date">ЭКЗАМЕНАЦИОННЫЙ РЕЖИМ · ${e(now.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }))}</span><h2>Сессия</h2></div><div class="native-mast-actions"><button class="native-season-pill" data-action="exammode">Обычный режим</button><button class="native-profile" data-action="page:profile" aria-label="Профиль">${data.avatar ? `<img src="${e(data.avatar)}" alt="">` : I('user', 21)}</button></div></header>
+    <section class="ld-live-card native-live"><div class="native-live-title"><span class="native-live-dot"></span><span>Ближайший экзамен</span><span class="native-fraction">${sortedExams.length} в сессии</span></div><div class="native-live-main"><div class="native-subject"><h3>${nextExam ? e(nextExam.subject) : 'Нет предстоящих экзаменов'}</h3><p>${nextExam ? `${e(nextExam.type || 'Экзамен')} · ${dmy(nextExam.date)} ${e(nextExam.time || '')} ${nextExam.room ? '· ' + e(nextExam.room) : ''}` : 'Добавь даты в разделе «Сессия»'}</p></div><div class="native-timer"><strong>${daysTo !== null ? examDistance(nextExam) : '—'}</strong><small>${daysTo !== null ? 'до экзамена' : 'нет даты'}</small></div></div></section>
+    <section class="ld-stats native-stats"><button class="ld-stat" data-action="study:questions">${I('book', 23)}<strong>${learnedQ}/${examQuestions.length}</strong><span>вопросов<br>выучено</span></button><button class="ld-stat" data-action="study:prep">${I('tasks', 23)}<strong>${
+      Object.values(data.prep)
+        .flat()
+        .filter((x) => x.done).length
+    }</strong><span>тем<br>повторено</span></button><button class="ld-stat" data-action="page:controls">${I('schedule', 23)}<strong>${sortedExams.length}</strong><span>экзаменов<br>и зачётов</span></button></section>
+    <section class="ld-schedule-card native-schedule"><div class="native-card-head"><h3>График сессии</h3><button data-action="study:exams" aria-label="Все экзамены">${I('arrow', 20)}</button></div><div class="native-schedule-list">${sortedExams.map((x) => `<button class="native-schedule-row" data-action="examedit:${e(x.id)}"><time>${dmy(x.date)}</time><span>${e(x.subject)}</span><span class="native-row-state">${e(x.time || '—')}</span></button>`).join('') || '<p class="native-empty">Список пуст</p>'}</div></section>
+    <section class="ld-task-card native-tasks"><div class="native-card-head"><h3>База вопросов</h3><div class="native-head-actions"><button data-action="sheet:question" aria-label="Добавить вопрос">${I('plus', 18)}</button><button data-action="study:questions" aria-label="Все вопросы">${I('arrow', 18)}</button></div></div><div class="native-task-list">${
+      examQuestions
+        .slice(0, 5)
+        .map(
+          (q) =>
+            `<div class="native-task-row native-task-item"><button type="button" aria-label="Изменить статус вопроса" class="native-checkbox native-task-check ${q.done ? 'is-checked' : ''}" data-action="qtoggle:${e(q.id)}">${q.done ? '✓' : ''}</button><button type="button" class="native-task-open" data-action="qedit:${e(q.id)}"><strong>${e(q.text)}</strong><small>${e(S[q.sub] || q.sub)}</small></button></div>`,
+        )
+        .join('') || '<p class="native-empty">Добавь первые экзаменационные вопросы</p>'
+    }</div></section>
    </div>`;
+    }
+    const showW = (id) => !hiddenWidgets.includes(id) || bentoEditMode;
+    return `<div class="page live-dashboard bento-home native-dashboard" data-phase="${e((l?.start || '') + stateText)}">${holidayGarland()}
+  <header class="native-mast"><div class="mast-brand">Моя Бауманка <small>${APP_VERSION}</small></div><div class="mast-actions"><button class="icon-btn" id="bm34-search-open" aria-label="Поиск">${I('search', 19)}</button><button class="icon-btn" data-action="togglenotify" aria-label="Уведомления о парах" aria-pressed="${isNotifyOn()}">${I('bell')}</button><button class="native-profile" data-action="page:profile" aria-label="Профиль">${data.avatar ? `<img src="${e(data.avatar)}" alt="">` : I('study')}</button></div><div class="date-block"><h2>${e(now.toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'long' }))}</h2><button data-action="page:schedule" title="Открыть расписание">${week === 'Числитель' ? 'ЧС' : 'ЗН'}</button><span> · </span><button data-action="exammode" title="Открыть экзаменационный режим">${now.getMonth() >= 8 || now.getMonth() === 0 ? '1' : '2'} семестр</button></div><div class="mast-weather" title="${e(ui.weather)}">${I('cloud', 20)}<span id="nova-weather">${e(weatherShort())}</span></div></header>
+${
+  showW('live')
+    ? `<section class="native-live ${l ? '' : 'day-off'}" data-bento-widget="live" style="--course:${l ? subColor(l.sub) : 'var(--accent)'}" data-lesson="${l ? e(l.start + l.sub) : ''}">
+ <div class="native-live-title" id="nova-lesson-state">${stateText}</div>
+ <button class="native-subject" data-action="${liveAction}"><h3>${l ? e(S[l.sub] || l.sub) : all.length ? 'На сегодня всё' : 'Свободный день'}</h3>
+ <p>${l ? `${e(l.start)} – ${e(l.end)} · ${room}` : e(freeCaption(now))}</p></button>
+ ${
+   l
+     ? `<div class="orb-bottom"><strong id="nova-lesson-countdown">${countdownText}</strong><small class="hub-timer-caption">${countdownSub}</small></div>
+ <div class="native-progress" ${!a.current && !a.isBreak ? 'hidden' : ''}><i id="nova-lesson-progress" style="width:${progress}%"></i></div>`
+     : ''
  }
- const showW=id=>!hiddenWidgets.includes(id)||bentoEditMode;
- return `<div class="page live-dashboard bento-home native-dashboard">${holidayGarland()}
-  <header class="native-mast"><div class="mast-brand">Моя Бауманка <small>${APP_VERSION}</small></div><div class="mast-actions"><button class="icon-btn" data-action="togglenotify" aria-label="Уведомления о парах" aria-pressed="${isNotifyOn()}">${I('bell')}</button><button class="native-profile" data-action="page:profile" aria-label="Профиль">${data.avatar?`<img src="${e(data.avatar)}" alt="">`:I('study')}</button></div><div class="date-block"><h2>${e(now.toLocaleDateString('ru-RU',{weekday:'short',day:'numeric',month:'short'}))}</h2><button data-action="page:schedule" title="Открыть расписание">${week==='Числитель'?'ЧС':'ЗН'}</button><span> · </span><button data-action="exammode" title="Открыть экзаменационный режим">${now.getMonth()>=8||now.getMonth()===0?'1':'2'} семестр</button></div><div class="mast-weather" title="${e(ui.weather)}">${I('cloud',20)}<span id="nova-weather">${e(weatherShort())}</span></div></header>
-  ${showW('live')?`<section class="native-live" data-bento-widget="live" data-lesson="${l?e(l.start+l.sub):''}"><div class="native-live-title" id="nova-lesson-state">${stateText}</div><button class="native-subject" data-action="${liveAction}"><h3>${l?e(S[l.sub]||l.sub):all.length?'На сегодня всё':'Свободный день'}</h3><p>${l?`${e(l.start)} – ${e(l.end)} &nbsp;·&nbsp; ${room}`:e(dayEndLabel)}</p></button><div class="orb-bottom"><div class="native-progress"><i id="nova-lesson-progress" style="width:${progress}%"></i></div><strong id="nova-lesson-countdown" title="${countdownSub}">${l?countdownText:'✓'}</strong><small class="hub-timer-caption">${l?countdownSub:'Учебный день завершён'}</small></div>${todayTasks.length?`<button class="orb-due" data-action="page:tasks">Дедлайнов сегодня · ${todayTasks.length}</button>`:''}</section>`:''}
-  ${showW('stats')?`<section class="ld-stats native-stats ${hiddenWidgets.includes('stats')?'is-widget-hidden':''}" data-bento-widget="stats"><button class="ld-stat" data-action="page:schedule">${I('schedule',23)}<strong>${all.length}</strong><span>пары<br>сегодня</span></button><button class="ld-stat" data-action="page:tasks">${I('tasks',23)}<strong>${tasks.length}</strong><span>заданий<br>активных</span></button><button class="ld-stat" data-action="page:schedule">${I('study',23)}<strong class="native-week" aria-label="${week}">${week==='Числитель'?'ЧС':'ЗН'}</strong><span>неделя</span></button></section>`:''}
-  ${showW('schedule')?`<section class="ld-schedule-card native-schedule ${hiddenWidgets.includes('schedule')?'is-widget-hidden':''}" data-bento-widget="schedule"><div class="native-card-head"><h3>${a.lesson?'Далее':'Расписание на сегодня'}</h3><button data-action="page:schedule" aria-label="Полное расписание">${I('arrow',16)}</button></div><div class="native-schedule-list">${(a.lesson?all.filter(x=>minutes(x.start)>minutes(l.start)):all).slice(0,12).map(x=>`<button class="native-schedule-row" data-action="subjectpage:${e(x.sub)}" data-lp-type="lesson" data-lp-id="${e(x.sub)}"><span>${e(S[x.sub]||x.sub)}</span><small>${e(x.start)} – ${e(x.end)} &nbsp;·&nbsp; ${e(x.room||'Аудитория уточняется')}</small></button>`).join('')||'<p class="native-empty">Больше пар на сегодня нет</p>'}</div></section>`:''}
-  ${showW('tasks')?`<section class="ld-task-card native-tasks ${hiddenWidgets.includes('tasks')?'is-widget-hidden':''}" data-bento-widget="tasks"><div class="native-card-head"><h3>Ближайшие задания</h3><div class="native-head-actions"><button data-action="sheet:task" aria-label="Добавить задание" title="Добавить задание">${I('plus',18)}</button><button data-action="page:tasks" aria-label="Все задания" title="Все задания">${I('arrow',18)}</button></div></div><div class="native-task-list">${tasks.slice(0,4).map(t=>`<div class="native-task-row native-task-item" data-lp-type="task" data-lp-id="${t.id}"><button type="button" class="native-checkbox native-task-check" data-action="tasktoggle:${t.id}" aria-label="Отметить выполненным" title="Отметить выполненным"></button><button type="button" class="native-task-open" data-action="taskedit:${t.id}"><strong>${e(t.title)}${t.photos?.length?` <span class="photo-badge">📷 ${t.photos.length}</span>`:''}</strong><small><i class="sub-dot-sm" style="background:${subColor(t.sub)}"></i>${e(S[t.sub]||t.sub)} · до ${dmy(t.date)}</small></button></div>`).join('')||'<p class="native-empty">Все задания выполнены</p>'}</div></section>`:''}
-  ${showW('weather')?`<section class="native-extras ${hiddenWidgets.includes('weather')?'is-widget-hidden':''}" data-bento-widget="weather"><div class="native-extra bm-weather"><span>${I('cloud',24)} Погода</span><strong id="bento-weather-text">${e(ui.weather)}</strong></div><button class="native-extra" data-action="page:calendar"><span>${I('schedule',18)} Календарь дедлайнов</span><strong>${e(tasks[0]?.title||'Открыть календарь')}</strong></button><button class="native-extra" data-action="page:controls"><span>${I('tasks',18)} РК, КР и зачёты</span><strong>Отдельный календарь</strong></button><button class="native-extra" data-action="study:questions"><span>${I('book',18)} Вопросы к экзаменам</span><strong>${examQuestions.length} в базе</strong></button></section>`:''}
-  <section class="native-links" data-bento-widget="shortcuts" ${showW('shortcuts')?'':'hidden'}><button data-action="page:study">${I('study',19)} Учёба</button><button data-action="page:calendar">${I('schedule',19)} Календарь</button><button data-action="page:fun">${I('home',19)} Развлечения</button></section>
+ ${todayTasks.length ? `<button class="orb-due" data-action="page:tasks">Сегодня сдать · ${todayTasks.length}</button>` : ''}</section>`
+    : ''
+}
+  ${showW('stats') ? `<section class="ld-stats native-stats ${hiddenWidgets.includes('stats') ? 'is-widget-hidden' : ''}" data-bento-widget="stats"><button class="ld-stat" data-action="page:schedule">${I('schedule', 23)}<strong>${all.length}</strong><span>пары<br>сегодня</span></button><button class="ld-stat" data-action="page:tasks">${I('tasks', 23)}<strong>${tasks.length}</strong><span>заданий<br>активных</span></button><button class="ld-stat" data-action="page:schedule">${I('study', 23)}<strong class="native-week" aria-label="${week}">${week === 'Числитель' ? 'ЧС' : 'ЗН'}</strong><span>неделя</span></button></section>` : ''}
+  ${
+    showW('schedule') &&
+    (bentoEditMode || !compactPrefs().empty || (a.lesson && all.some((x) => x.start > l.start)))
+      ? `<section class="ld-schedule-card native-schedule ${hiddenWidgets.includes('schedule') ? 'is-widget-hidden' : ''}" data-bento-widget="schedule" data-current="${e(l?.start || '')}"><div class="native-card-head"><h3>${a.lesson ? 'Дальше сегодня' : 'Расписание на сегодня'}</h3><button data-action="page:schedule" aria-label="Полное расписание">${I('arrow', 16)}</button></div><div class="native-schedule-list">${
+          (a.lesson ? all.filter((x) => minutes(x.start) > minutes(l.start)) : all)
+            .slice(0, 4)
+            .map(
+              (x) =>
+                `<button class="native-schedule-row" data-action="subjectpage:${e(x.sub)}" data-lp-type="lesson" data-lp-id="${e(x.sub)}"><span style="--course:${subColor(x.sub)}">${e(S[x.sub] || x.sub)}</span><small>${e(x.start)} – ${e(x.end)} &nbsp;·&nbsp; ${e(x.room || 'Аудитория уточняется')}</small></button>`,
+            )
+            .join('') || '<p class="native-empty">Больше пар на сегодня нет</p>'
+        }</div></section>`
+      : ''
+  }
+  ${
+    showW('tasks')
+      ? `<section class="ld-task-card native-tasks ${hiddenWidgets.includes('tasks') ? 'is-widget-hidden' : ''}" data-bento-widget="tasks"><div class="native-card-head"><h3>Ближайшие задания</h3><div class="native-head-actions"><button data-action="sheet:task" aria-label="Добавить задание" title="Добавить задание">${I('plus', 18)}</button><button data-action="page:tasks" aria-label="Все задания" title="Все задания">${I('arrow', 18)}</button></div></div><div class="native-task-list">${
+          tasks
+            .slice(0, 4)
+            .map(
+              (t) =>
+                `<div class="native-task-row native-task-item" data-lp-type="task" data-lp-id="${e(t.id)}"><button type="button" class="native-checkbox native-task-check" data-action="tasktoggle:${e(t.id)}" aria-label="Отметить выполненным" title="Отметить выполненным"></button><button type="button" class="native-task-open" data-action="taskedit:${e(t.id)}"><strong>${e(t.title)}${t.photos?.length ? ` <span class="photo-badge">Фото · ${t.photos.length}</span>` : ''}</strong><small><i class="sub-dot-sm" style="background:${subColor(t.sub)}"></i>${e(S[t.sub] || t.sub)} · ${deadline(t)}</small></button></div>`,
+            )
+            .join('') || '<p class="native-empty">Все задания выполнены</p>'
+        }</div></section>`
+      : ''
+  }
+  ${showW('weather') ? `<section class="native-extras ${hiddenWidgets.includes('weather') ? 'is-widget-hidden' : ''}" data-bento-widget="weather"><div class="native-extra bm-weather"><span>${I('cloud', 24)} Погода</span><strong id="bento-weather-text">${e(ui.weather)}</strong></div><button class="native-extra" data-action="page:calendar"><span>${I('schedule', 18)} Календарь дедлайнов</span><strong>${e(tasks[0]?.title || 'Открыть календарь')}</strong></button><button class="native-extra" data-action="page:controls"><span>${I('tasks', 18)} РК, КР и зачёты</span><strong>Отдельный календарь</strong></button><button class="native-extra" data-action="study:questions"><span>${I('book', 18)} Вопросы к экзаменам</span><strong>${examQuestions.length} в базе</strong></button></section>` : ''}
+  <section class="native-links" data-bento-widget="shortcuts" ${showW('shortcuts') ? '' : 'hidden'}><button data-action="page:study">${I('study', 19)} Учёба</button><button data-action="page:calendar">${I('schedule', 19)} Календарь</button><button data-action="page:fun">${I('home', 19)} Развлечения</button></section>
   ${holidayBanner()}
  </div>`;
-}
-let scheduleView='day';
-function schedulePage(){
- const d=ui.date,arr=lessons(d),n=today(),selected=dateISO(d);
- const days=Array.from({length:7},(_,i)=>add(d,i-((d.getDay()+6)%7)));
- const range=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short'}).formatRange(days[0],days[6]);
- const modes=[['day','День'],['week','Неделя'],['session','Сессия']];
- const summary=`<aside class="ws-summary"><h3>Учебный день</h3><p>${e(weekday(d))}</p><div class="ws-metrics"><div><small>Пары</small><strong>${arr.length}</strong></div><div><small>До</small><strong>${e(arr.at(-1)?.end||'—')}</strong></div></div><details class="ws-manage"><summary>Управление парами</summary><div class="ws-actions">${btn('Добавить пару','sheet:lesson')}${btn('Изменить пару','sheet:change')}${btn('Завершить дисциплину','smart:finish')}${btn('Неучебный день','smart:holiday')}${btn('История и восстановление','smart:history')}</div>${data.changes.filter(c=>c.date===selected).map(c=>`<div class="v2-change">${c.mode==='cancel'?'Отмена':'Перенос'} · пара №${Number(c.index)+1} ${btn('Удалить','removechange:'+data.changes.indexOf(c))}</div>`).join('')}</details></aside>`;
- const timeline=`<div class="v2-timeline" data-schedule-date="${selected}">${arr.map((l,i)=>{const active=selected===dateISO(n)&&minutes(l.start)<=n.getHours()*60+n.getMinutes()&&n.getHours()*60+n.getMinutes()<minutes(l.end);return `<div class="v2-lesson ${active?'is-live':selected<dateISO(n)||(selected===dateISO(n)&&minutes(l.end)<=n.getHours()*60+n.getMinutes())?'is-past':''}" data-start="${e(l.start)}" data-end="${e(l.end)}"><div class="v2-time"><strong>${e(l.start)}</strong><span>${e(l.end)}</span></div><div class="v2-timeline-marker"><i></i></div><div class="v2-lesson-info" style="--lesson-color:${subColor(l.sub)}" data-lp-type="lesson" data-lp-id="${e(l.sub)}" data-action="flowlesson:${i}"><button type="button" class="v2-lesson-subject" data-action="flowlesson:${i}" aria-label="Подробности занятия ${e(S[l.sub]||l.sub)}"><div class="v2-lesson-top"><span>${e(l.kind||'Занятие')}</span>${active?'<b>Сейчас</b>':''}</div><h4>${e(S[l.sub]||l.sub)} <span class="subject-chevron">›</span></h4></button><p>${e([l.room||'Аудитория не указана',l.teacher||l.building].filter(Boolean).join(' · '))}</p><div class="tg-progress" hidden><i></i></div></div></div>${arr[i+1]&&minutes(arr[i+1].start)>minutes(l.end)?`<div class="tg-break" data-from="${e(l.end)}" data-until="${e(arr[i+1].start)}"><span></span><small>Перерыв · ${minutes(arr[i+1].start)-minutes(l.end)} мин</small></div>`:''}`}).join('')||'<div class="v2-empty">На этот день пар нет. Можно выдохнуть.</div>'}<div class="live-clock-line" id="live-clock-line" hidden aria-label="Текущее время"><span class="live-clock-time" id="live-clock-time"></span><span class="live-clock-dot"></span><span class="live-clock-ray"></span></div></div>`;
- const weekGrid=`<div class="ws-week-grid">${days.map(v=>{const ls=lessons(v);return `<section class="ws-week-column ${dateISO(v)===selected?'ws-selected':''}"><button class="ws-week-title" data-action="wsday:${dateISO(v)}">${e(v.toLocaleDateString('ru-RU',{weekday:'short',day:'numeric',month:'numeric'}))}</button>${ls.map((l,i)=>`<button class="ws-week-lesson" style="--discipline:${subColor(l.sub)}" data-action="flowweek:${dateISO(v)}:${i}"><small>${e(l.start)}–${e(l.end)}</small><strong>${e(S[l.sub]||l.sub)}</strong><small>${e(l.kind||'')} ${e(l.room||'')}</small></button>`).join('')||'<p class="ws-empty">Нет пар</p>'}</section>`}).join('')}</div>`;
- return `<div class="page v2-screen v2-schedule ws-schedule"><div class="ws-heading"><h2>Расписание</h2><button class="icon-btn" data-action="page:calendar" aria-label="Календарь">${I('calendar')}</button></div><div class="ws-segments" role="group" aria-label="Вид расписания">${modes.map(([k,label])=>`<button aria-pressed="${scheduleView===k}" class="${scheduleView===k?'ws-active':''}" data-action="wsmode:${k}">${label}</button>`).join('')}</div>${scheduleView==='session'?`<div class="ws-content">${examsPage()}</div>`:`<div class="ws-calendar"><div class="ws-datebar"><button class="v2-week-arrow" data-action="date:-7" aria-label="Предыдущая неделя">‹</button><strong>${e(range)}</strong><button class="v2-week-arrow" data-action="date:7" aria-label="Следующая неделя">›</button><button class="ws-chip" data-action="week">${(ui.week??parity(d))===0?'ЧС':'ЗН'} ⇄</button><button class="ws-chip" data-action="date:today">Сегодня</button></div><div class="v2-days">${days.map(v=>`<button class="v2-day ${dateISO(v)===selected?'is-current':''}" data-action="date:${dateISO(v)}" aria-pressed="${dateISO(v)===selected}"><span>${['Вс','Пн','Вт','Ср','Чт','Пт','Сб'][v.getDay()]}</span><strong>${v.getDate()}</strong><i class="${dateISO(v)===dateISO(n)?'ws-today':''}"></i></button>`).join('')}</div></div>${scheduleView==='week'?weekGrid:`<div class="ws-schedule-layout"><section class="ws-content"><div class="ws-section-head"><h3>${e(weekday(d))}</h3><small>${arr.length} пар · ${e(arr.at(-1)?.end||'—')}</small></div>${timeline}${arr.length?`<div class="tg-end">${e(arr.at(-1).end)} · Конец учебного дня</div>`:''}</section>${summary}</div>`}${scheduleView==='week'?summary:''}`}</div>`;
-}
-function taskRow(t){
- return `<div class="v2-task-row" style="--task-color:${subColor(t.sub)}" data-lp-type="task" data-lp-id="${t.id}"><button class="v2-check ${done(t)?'is-done':''}" data-action="tasktoggle:${t.id}" aria-label="${done(t)?'Вернуть в активные':'Отметить выполненным'}">${done(t)?I('check'):''}</button><div class="v2-task-copy"><span class="lg4-task-meta">${e(S[t.sub]||t.sub)}<time>${dmy(t.date)}</time></span><button class="task-title" data-action="taskedit:${t.id}">${t.pinned?'★ ':''}${e(t.title)}</button>${t.photos?.length?`<div class="task-thumbs">${t.photos.map((p,pi)=>`<button type="button" class="task-thumb-btn" data-action="photoview:${t.id}:${pi}"><img src="${e(p)}" alt="Фото"></button>`).join('')}</div>`:''}</div></div>`;
-}
-function taskListHTML(){
- const query=taskView.query.trim().toLocaleLowerCase('ru');
- const items=data.tasks.filter(t=>{
-   const inTab=done(t)===(taskView.tab==='archive');
-   return inTab&&(taskView.subject==='all'||taskView.subject===t.sub)&&
-     [t.title,S[t.sub],t.note].join(' ').toLocaleLowerCase('ru').includes(query);
- });
- items.sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned)||
-   (taskView.sort==='subject'?(S[a.sub]||a.sub||'').localeCompare(S[b.sub]||b.sub||''):(a.date||'9999').localeCompare(b.date||'9999')));
- return items.map(taskRow).join('')||`<div class="v2-empty">${query?'Ничего не найдено':taskView.tab==='archive'?'Архив пока пуст':'Здесь пока нет заданий'}</div>`;
-}
-function tasksPage(){const count=data.tasks.filter(t=>!done(t)).length;
- return `<div class="page v2-screen v2-tasks"><div class="v2-page-heading"><div><h2>Задания</h2></div><div class="mast-actions"><button class="icon-btn" data-action="tasktools" aria-label="Поиск и фильтры" aria-expanded="${taskView.tools}">${I('search')}</button><button class="icon-btn" data-action="sheet:task" aria-label="Добавить задание">${I('plus')}</button></div></div>
- <div class="v2-segments">${[['active','Активные'],['archive','Архив']].map(([k,name])=>`<button class="${taskView.tab===k?'selected':''}" data-action="tasktab:${k}" aria-pressed="${taskView.tab===k}">${name}${k==='active'?` <span class="count">${count}</span>`:''}</button>`).join('')}</div>
- <div class="task-filters" ${taskView.tools?'':'hidden'}><input class="wide" id="task-search" type="search" aria-label="Поиск заданий" placeholder="Найти задание" value="${e(taskView.query)}"><label>Предмет<select id="task-subject" class="input"><option value="all">Все предметы</option>${Object.entries(S).map(([k,n])=>`<option value="${e(k)}" ${taskView.subject===k?'selected':''}>${e(n)}</option>`).join('')}</select></label><label>Сортировка<select id="task-sort" class="input"><option value="date" ${taskView.sort==='date'?'selected':''}>По дедлайну</option><option value="subject" ${taskView.sort==='subject'?'selected':''}>По предмету</option></select></label></div>
+  }
+  let scheduleView = 'day';
+  function schedulePage() {
+    const d = ui.date,
+      arr = lessons(d, ui.week ?? parity(d)),
+      n = today(),
+      selected = dateISO(d);
+    const preview = ui.week !== null && ui.week !== parity(d);
+    const holiday = read('bm52_rules', []).find(
+      (r) => r.kind === 'holiday' && r.from <= selected && (!r.to || r.to >= selected),
+    );
+
+    const days = Array.from({ length: 7 }, (_, i) => add(d, i - ((d.getDay() + 6) % 7)));
+    const range = new Intl.DateTimeFormat('ru-RU', {
+      day: 'numeric',
+      month: 'short',
+      ...(days[0].getFullYear() !== days[6].getFullYear() || d.getFullYear() !== n.getFullYear()
+        ? { year: 'numeric' }
+        : {}),
+    }).formatRange(days[0], days[6]);
+    const modes = [
+      ['day', 'День'],
+      ['week', 'Неделя'],
+      ['session', 'Сессия'],
+    ];
+    const summary = `<aside class="ws-summary"><h3>Учебный день</h3><p>${e(weekday(d))}</p><div class="ws-metrics"><div><small>Пары</small><strong>${arr.length}</strong></div><div><small>До</small><strong>${e(arr.at(-1)?.end || '—')}</strong></div></div><details class="ws-manage"><summary>Управление парами</summary><div class="ws-actions">${btn('Добавить пару', 'sheet:lesson')}${btn('Изменить пару', 'sheet:change')}${btn('Завершить дисциплину', 'smart:finish')}${btn('Неучебный день', 'smart:holiday')}${btn('История и восстановление', 'smart:history')}</div>${data.changes
+      .filter((c) => c.date === selected)
+      .map(
+        (c) =>
+          `<div class="v2-change">${c.mode === 'cancel' ? 'Отмена' : 'Перенос'} · пара №${Number(c.index) + 1} ${btn('Удалить', 'removechange:' + data.changes.indexOf(c))}</div>`,
+      )
+      .join('')}</details></aside>`;
+    const timeline = `<div class="v2-timeline" data-schedule-date="${preview ? 'preview' : selected}">${
+      arr
+        .map((l, i) => {
+          const active =
+            !preview &&
+            selected === dateISO(n) &&
+            minutes(l.start) <= n.getHours() * 60 + n.getMinutes() &&
+            n.getHours() * 60 + n.getMinutes() < minutes(l.end);
+          return `<div class="v2-lesson ${active ? 'is-live' : selected < dateISO(n) || (selected === dateISO(n) && minutes(l.end) <= n.getHours() * 60 + n.getMinutes()) ? 'is-past' : ''}" data-start="${e(l.start)}" data-end="${e(l.end)}"><div class="v2-time"><strong>${e(l.start)}</strong><span>${e(l.end)}</span></div><div class="v2-timeline-marker"><i></i></div><div class="v2-lesson-info" style="--lesson-color:${subColor(l.sub)}" data-lp-type="lesson" data-lp-id="${e(l.sub)}" data-action="flowlesson:${i}"><button type="button" class="v2-lesson-subject" data-action="flowlesson:${i}" aria-label="Подробности занятия ${e(S[l.sub] || l.sub)}"><div class="v2-lesson-top"><span>${e(l.kind || 'Занятие')}</span>${active ? '<b>Сейчас</b>' : ''}</div><h4>${e(S[l.sub] || l.sub)} <span class="subject-chevron">›</span></h4></button><p>${e([l.room || 'Аудитория не указана', l.building, l.teacher].filter(Boolean).join(' · '))}</p><div class="tg-progress" hidden><i></i></div></div></div>${arr[i + 1] && minutes(arr[i + 1].start) > minutes(l.end) ? `<div class="tg-break" data-from="${e(l.end)}" data-until="${e(arr[i + 1].start)}"><span></span><small>Перерыв · ${minutes(arr[i + 1].start) - minutes(l.end)} мин</small></div>` : ''}`;
+        })
+        .join('') ||
+      `<div class="v2-empty">${holiday ? e(holiday.reason || 'Неучебный день') : 'На этот день пар нет'}${holiday ? btn('История изменений', 'smart:history') : btn('Добавить пару', 'sheet:lesson')}</div>`
+    }<div class="live-clock-line" id="live-clock-line" hidden aria-label="Текущее время"><span class="live-clock-time" id="live-clock-time"></span><span class="live-clock-dot"></span><span class="live-clock-ray"></span></div></div>`;
+    const weekGrid = `<div class="ws-week-grid">${days
+      .map((v) => {
+        const ls = lessons(v, ui.week ?? parity(v));
+        return `<section class="ws-week-column ${dateISO(v) === selected ? 'ws-selected' : ''}"><button class="ws-week-title" data-action="wsday:${dateISO(v)}">${e(v.toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'numeric' }))}</button>${ls.map((l, i) => `<button class="ws-week-lesson" style="--discipline:${subColor(l.sub)}" data-action="flowweek:${dateISO(v)}:${i}"><small>${e(l.start)}–${e(l.end)}</small><strong>${e(S[l.sub] || l.sub)}</strong><small>${e(l.kind || '')} ${e(l.room || '')}</small></button>`).join('') || '<p class="ws-empty">Нет пар</p>'}</section>`;
+      })
+      .join('')}</div>`;
+    return `<div class="page v2-screen v2-schedule ws-schedule"><div class="ws-heading"><h2>Расписание</h2><button class="icon-btn" data-action="page:calendar" aria-label="Календарь">${I('calendar')}</button></div><div class="ws-segments" role="group" aria-label="Вид расписания">${modes.map(([k, label]) => `<button aria-pressed="${scheduleView === k}" class="${scheduleView === k ? 'ws-active' : ''}" data-action="wsmode:${k}">${label}</button>`).join('')}</div>${scheduleView === 'session' ? `<div class="ws-content">${examsPage()}</div>` : `<div class="ws-calendar"><div class="ws-datebar"><button class="v2-week-arrow" data-action="date:-7" aria-label="Предыдущая неделя">‹</button><strong>${e(range)}</strong><button class="v2-week-arrow" data-action="date:7" aria-label="Следующая неделя">›</button><button class="ws-chip" data-action="week">${(ui.week ?? parity(d)) === 0 ? 'ЧС' : 'ЗН'} ⇄</button><button class="ws-chip" data-action="date:today">Сегодня</button></div>${preview ? `<button class="preview-strip" data-action="week">Просмотр другой недели · Вернуть ${parity(d) ? 'ЗН' : 'ЧС'}</button>` : ''}<div class="v2-days">${days.map((v) => `<button aria-label="${e(weekday(v))}" class="v2-day ${dateISO(v) === selected ? 'is-current' : ''}" data-action="date:${dateISO(v)}" aria-pressed="${dateISO(v) === selected}"><span>${['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'][v.getDay()]}</span><strong>${v.getDate()}</strong><i class="${lessons(v, ui.week ?? parity(v)).length ? 'has-classes' : ''} ${dateISO(v) === dateISO(n) ? 'ws-today' : ''}"></i></button>`).join('')}</div></div>${scheduleView === 'week' ? weekGrid : `<div class="ws-schedule-layout"><section class="ws-content"><div class="ws-section-head"><h3>${e(weekday(d))}</h3><small>${arr.length ? arr.length + ' · до ' + e(arr.at(-1).end) : 'Нет пар'}</small></div>${timeline}${arr.length ? `<div class="tg-end">${e(arr.at(-1).end)} · Конец учебного дня</div>` : ''}</section>${summary}</div>`}${scheduleView === 'week' ? summary : ''}`}</div>`;
+  }
+  function taskRow(t) {
+    return `<div class="v2-task-row" style="--task-color:${subColor(t.sub)}" data-lp-type="task" data-lp-id="${e(t.id)}"><button class="v2-check ${done(t) ? 'is-done' : ''}" data-action="tasktoggle:${e(t.id)}" aria-label="${done(t) ? 'Вернуть в активные' : 'Отметить выполненным'}">${done(t) ? I('check') : ''}</button><div class="v2-task-copy"><span class="lg4-task-meta">${e(S[t.sub] || t.sub)}${deadline(t)}</span><button class="task-title" data-action="taskedit:${e(t.id)}">${t.pinned ? '★ ' : ''}${e(t.title)}</button>${t.photos?.length ? `<div class="task-thumbs">${t.photos.map((p, pi) => `<button type="button" class="task-thumb-btn" data-action="photoview:${e(t.id)}:${pi}"><img loading="lazy" decoding="async" src="${e(p)}" alt="Фото"></button>`).join('')}</div>` : ''}</div></div>`;
+  }
+  function taskListHTML() {
+    const query = taskView.query.trim().toLocaleLowerCase('ru');
+    const items = data.tasks.filter((t) => {
+      const inTab = done(t) === (taskView.tab === 'archive');
+      return (
+        inTab &&
+        (taskView.subject === 'all' || taskView.subject === t.sub) &&
+        [t.title, S[t.sub], t.note].join(' ').toLocaleLowerCase('ru').includes(query)
+      );
+    });
+    items.sort(
+      (a, b) =>
+        Number(!!b.pinned) - Number(!!a.pinned) ||
+        (taskView.sort === 'subject'
+          ? (S[a.sub] || a.sub || '').localeCompare(S[b.sub] || b.sub || '')
+          : (a.date || '9999').localeCompare(b.date || '9999')),
+    );
+    return (
+      items.slice(0, taskLimit).map(taskRow).join('') +
+        (items.length > taskLimit ? btn('Показать ещё · ' + (items.length - taskLimit), 'taskmore') : '') ||
+      `<div class="v2-empty">${query ? 'Ничего не найдено' : taskView.tab === 'archive' ? 'Архив пока пуст' : 'Здесь пока нет заданий'}</div>`
+    );
+  }
+  function tasksPage() {
+    const count = data.tasks.filter((t) => !done(t)).length;
+    return `<div class="page v2-screen v2-tasks"><div class="v2-page-heading"><div><h2>Задания</h2></div><div class="mast-actions"><button class="icon-btn" data-action="tasktools" aria-label="Поиск и фильтры" aria-expanded="${taskView.tools}">${I('search')}</button><button class="icon-btn" data-action="sheet:task" aria-label="Добавить задание">${I('plus')}</button></div></div>
+ <div class="v2-segments">${[
+   ['active', 'Активные'],
+   ['archive', 'Архив'],
+ ]
+   .map(
+     ([k, name]) =>
+       `<button class="${taskView.tab === k ? 'selected' : ''}" data-action="tasktab:${k}" aria-pressed="${taskView.tab === k}">${name}${k === 'active' ? ` <span class="count">${count}</span>` : ''}</button>`,
+   )
+   .join('')}</div>
+ <div class="task-filters" ${taskView.tools ? '' : 'hidden'}><input class="wide" id="task-search" type="search" aria-label="Поиск заданий" placeholder="Найти задание" value="${e(taskView.query)}"><label>Предмет<select id="task-subject" class="input"><option value="all">Все предметы</option>${Object.entries(
+   S,
+ )
+   .map(([k, n]) => `<option value="${e(k)}" ${taskView.subject === k ? 'selected' : ''}>${e(n)}</option>`)
+   .join(
+     '',
+   )}</select></label><label>Сортировка<select id="task-sort" class="input"><option value="date" ${taskView.sort === 'date' ? 'selected' : ''}>По дедлайну</option><option value="subject" ${taskView.sort === 'subject' ? 'selected' : ''}>По предмету</option></select></label>${btn('Сбросить фильтры', 'taskclear')}</div>
  <div class="v2-task-list" id="task-results">${taskListHTML()}</div></div>`;
-}
-function studyPage(){
- const sections={scores:scoresPage,exams:examsPage,questions:questionsPage,prep:prepPage,subjects:subjectsPage,notes:notesPage,focus:focusPage};
- if(sections[ui.study])return `<div class="page study-detail"><button class="context-back" data-action="page:study">${I('back',16)} Учёба</button><div class="v2-study-body">${sections[ui.study]()}</div></div>`;
- const groups=[
-   ['Семестр',[['scores','Успеваемость','chart'],['subjects','Предметы и учебники','book'],['controls','Контрольные работы','calendar'],['pe','Физкультура','clock']]],
-   ['Сессия',[['exams','Экзамены','study'],['questions','База вопросов','book'],['prep','Подготовка','tasks']]],
-   ['Инструменты',[['notes','Заметки','book'],['focus','Фокус-таймер','clock'],['nachert','Начертательная геометрия','study']]]
- ];
- const upcoming=data.exams.filter(x=>x.date&&x.date>=dateISO(today())).sort((a,b)=>a.date.localeCompare(b.date))[0];const count=examQuestions.length,ready=count?Math.round(examQuestions.filter(q=>q.done).length/count*100):0;return `<div class="page study-hub"><div class="pure-study-summary"><div><small>До ближайшего экзамена</small><h2>${upcoming?Math.ceil((new Date(upcoming.date+'T00:00:00')-new Date(dateISO(today())+'T00:00:00'))/86400000)+' дн.':'Дата уточняется'}</h2><p>${upcoming?e(upcoming.subject):'Экзамены'}</p></div><button data-action="smart:readiness" class="pure-ready" style="--ready:${ready}%">${count?ready+'%':'—'}<small>Готовность</small></button></div><div class="smart-tools">${btn('Готовность к сессии','smart:readiness')}${btn('Калькулятор баллов','smart:calculator')}${btn('Тренажёр билетов','smart:tickets')}${btn('Учебные долги','smart:debts')}${btn('Статусы дисциплин','smart:status')}${btn('Журнал уведомлений','smart:notices')}</div><div class="study-groups">${groups.map(([title,items])=>`<section><h3>${title}</h3><div class="v2-study-menu">${items.map(([key,name,icon])=>`<button data-action="${key==='nachert'?key:sections[key]?'study:'+key:'page:'+key}">${I(icon,19)}<span>${name}</span><span aria-hidden="true">›</span></button>`).join('')}</div></section>`).join('')}</div></div>`;
-}
+  }
+  function studyPage() {
+    const sections = {
+      scores: scoresPage,
+      exams: examsPage,
+      questions: questionsPage,
+      prep: prepPage,
+      subjects: subjectsPage,
+      notes: notesPage,
+      focus: focusPage,
+    };
+    if (sections[ui.study])
+      return `<div class="page study-detail"><button class="context-back" data-action="page:study">${I('back', 16)} Учёба</button><div class="v2-study-body">${sections[ui.study]()}</div></div>`;
+    const groups = [
+      [
+        'Семестр',
+        [
+          ['scores', 'Успеваемость', 'chart'],
+          ['subjects', 'Предметы и учебники', 'book'],
+          ['controls', 'Контрольные работы', 'calendar'],
+          ['pe', 'Физкультура', 'clock'],
+        ],
+      ],
+      [
+        'Сессия',
+        [
+          ['exams', 'Экзамены', 'study'],
+          ['questions', 'База вопросов', 'book'],
+          ['prep', 'Подготовка', 'tasks'],
+        ],
+      ],
+      [
+        'Инструменты',
+        [
+          ['notes', 'Заметки', 'book'],
+          ['focus', 'Фокус-таймер', 'clock'],
+          ['nachert', 'Начертательная геометрия', 'study'],
+        ],
+      ],
+    ];
+    const upcoming = data.exams.filter((x) => examUpcoming(x) && /экзамен/i.test(x.type)).sort(byDate)[0];
+    const count = examQuestions.length,
+      ready = count ? Math.round((examQuestions.filter((q) => q.done).length / count) * 100) : 0;
+    return `<div class="page study-hub"><div class="pure-study-summary"><div><small>До ближайшего экзамена</small><h2>${upcoming ? examDistance(upcoming) : 'Дата уточняется'}</h2><p>${upcoming ? e(upcoming.subject) : 'Экзамены'}</p></div><button data-action="smart:readiness" class="pure-ready" style="--ready:${ready}%">${count ? ready + '%' : '—'}<small>Готовность</small></button></div><details class="study-tools"><summary>Инструменты сессии</summary><div class="smart-tools">${btn('Готовность к сессии', 'smart:readiness')}${btn('Калькулятор баллов', 'smart:calculator')}${btn('Тренажёр билетов', 'smart:tickets')}${btn('Учебные долги', 'smart:debts')}${btn('Статусы дисциплин', 'smart:status')}${btn('Журнал уведомлений', 'smart:notices')}</div></details><div class="study-groups">${groups.map(([title, items]) => `<section><h3>${title}</h3><div class="v2-study-menu">${items.map(([key, name, icon]) => `<button data-action="${key === 'nachert' ? key : sections[key] ? 'study:' + key : 'page:' + key}">${I(icon, 19)}<span>${name}</span><span aria-hidden="true">›</span></button>`).join('')}</div></section>`).join('')}</div></div>`;
+  }
 
-function questionsPage(){
- const filtered=examQuestions.filter(q=>(qFilter.sub==='all'||q.sub===qFilter.sub)&&(!qFilter.search||q.text.toLowerCase().includes(qFilter.search.toLowerCase())||(q.answer||'').toLowerCase().includes(qFilter.search.toLowerCase())));
- const doneCount=filtered.filter(q=>q.done).length;
- return `${section('База экзаменационных вопросов',`${doneCount}/${filtered.length} выучено`)}
- <div class="between" style="margin-bottom:14px;flex-wrap:wrap;gap:10px"><div class="sub">Добавляй, редактируй и отмечай выученные билеты по каждому предмету</div>${btn('+ Добавить вопрос','sheet:question','primary')}</div>
- <div class="task-filters v2-task-filters"><label>Предмет<select id="q-subject" class="input"><option value="all">Все предметы</option>${Object.entries(S).map(([k,n])=>`<option value="${e(k)}" ${qFilter.sub===k?'selected':''}>${e(n)}</option>`).join('')}</select></label><label>Поиск<input id="q-search" class="input" type="search" placeholder="Поиск по тексту вопроса…" value="${e(qFilter.search)}"></label></div>
- <div class="list">${filtered.map((q,idx)=>`<div class="panel q-card ${q.done?'is-learned':''}"><div class="between" style="gap:10px;align-items:flex-start"><button type="button" class="v2-check ${q.done?'is-done':''}" data-action="qtoggle:${e(q.id)}" aria-label="Отметить выученным">${q.done?I('check'):''}</button><div class="body" style="flex:1;min-width:0"><small class="muted"><i class="sub-dot-sm" style="background:${subColor(q.sub)}"></i>${e(S[q.sub]||q.sub)} · №${idx+1}</small><strong style="display:block;margin-top:4px;font-size:14px">${e(q.text)}</strong>${q.answer?`<p class="sub" style="margin:6px 0 0;white-space:pre-wrap">${e(q.answer)}</p>`:''}</div><div class="row-actions" style="flex:none"><button class="btn" data-action="qedit:${e(q.id)}" aria-label="Редактировать">${I('settings',15)}</button><button class="btn danger" data-action="qdelete:${e(q.id)}" aria-label="Удалить">${I('trash',15)}</button></div></div></div>`).join('')||'<div class="empty">Вопросов пока нет. Нажми «+ Добавить вопрос».</div>'}</div>`;
-}
-function notesPage(){return `${section('Заметки по предметам',`${notes.length} записей`)}<form id="note-editor" class="panel form-grid"><label>Предмет<select name="sub" class="input">${Object.entries(S).map(([k,n])=>`<option value="${e(k)}">${e(n)}</option>`).join('')}</select></label><label>Заголовок<input name="title" class="input" required maxlength="100" placeholder="Например, формулы к РК"></label><label class="wide">Текст заметки<textarea name="body" class="input" required maxlength="15000" rows="4" placeholder="Конспект, формулы, напоминания…"></textarea></label><button class="btn primary" type="submit">Сохранить заметку</button></form><div class="list" style="margin-top:16px">${notes.slice().reverse().map(n=>`<div class="panel note-card"><div class="between"><strong>${e(n.title)}</strong><button class="btn" data-action="notedelete:${e(n.id)}" aria-label="Удалить заметку">${I('trash',16)}</button></div><small>${e(S[n.sub]||n.sub)} · ${e(n.date||'')}</small><p class="note-body">${e(n.body)}</p></div>`).join('')||'<div class="empty">Заметок пока нет</div>'}</div>`}
-function focusPage(){const left=focusRunning?Math.max(0,Math.ceil((focusUntil-Date.now())/1000)):focusLeft||focus.duration*60;return `${section('Фокус-режим','Учебные сессии')}<div class="panel focus-panel"><div class="sub">Таймер работает, пока открыто приложение. При закрытии вкладки сессия не записывается.</div><div class="focus-clock" id="focus-clock">${String(Math.floor(left/60)).padStart(2,'0')}:${String(left%60).padStart(2,'0')}</div><div class="row-actions">${btn(focusRunning?'Пауза':'Начать',focusRunning?'focuspause':'focusstart','primary')}${btn('Сбросить','focusreset')}</div><label class="focus-duration">Длительность <select id="focus-duration" class="input" ${focusRunning?'disabled':''}>${[15,25,40,50].map(v=>`<option value="${v}" ${focus.duration===v?'selected':''}>${v} минут</option>`).join('')}</select></label></div>${section('Завершённые сессии',`${focus.sessions.length} всего`)}<div class="list">${focus.sessions.slice(-8).reverse().map(x=>`<div class="list-row"><span class="symbol">${I('clock')}</span><div class="body"><strong>${x.minutes} минут</strong><small>${e(x.date)}</small></div></div>`).join('')||'<div class="empty">Пока нет завершённых сессий</div>'}</div>`}
-function nachertPage(){return `<div class="page nachert-page"><div class="nachert-hero"><span class="kicker">УЧЁБА / ИНСТРУМЕНТЫ</span><h2>Начерталка</h2><p>Помощник по начертательной геометрии от nachert1830.ru. Сайт принадлежит его авторам и требует подключения к интернету.</p><a class="nachert-open" href="https://nachert1830.ru/" target="_blank" rel="noopener noreferrer">Открыть оригинальный сайт ↗</a></div><div class="nachert-note">Встроенный просмотр работает, только если сайт разрешает открывать себя в других приложениях. Если внутри пусто или появляется ошибка, используй кнопку выше.</div><div class="nachert-frame-wrap"><iframe title="Начертательная геометрия — nachert1830.ru" src="https://nachert1830.ru/" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="fullscreen" ></iframe></div><p class="nachert-footer">Встроенный сайт не получает доступ к заданиям, оценкам и заметкам «Моей Бауманки».</p></div>`}
-function focusTick(){if(!focusRunning)return;const left=Math.max(0,Math.ceil((focusUntil-Date.now())/1000)),el=document.getElementById('focus-clock');if(el)el.textContent=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');if(!left){focusRunning=false;focusLeft=0;focus.sessions.push({minutes:focus.duration,date:new Date().toLocaleString('ru-RU')});put('baumanka_focus_v19',focus);if(ui.page==='study'&&ui.study==='focus')renderPreservingPosition();toast('Фокус-сессия завершена')}}
-function scoresPage(){return `${section('Успеваемость','Модули 1 и 2')}<div class="metrics" style="margin-bottom:15px"><div class="metric"><small>Всего баллов</small><strong>${data.scores.reduce((n,s)=>n+(Number(s.value)||0),0)}</strong></div><div class="metric"><small>Дисциплин</small><strong>${Object.keys(S).length}</strong></div></div><div class="list">${Object.entries(S).map(([k,name])=>{let sc=data.scores.filter(s=>s.sub===k),open=ui.expanded===k;return `<div class="panel subject"><button data-action="expand:${k}"><span class="symbol">${e(name[0])}</span><span class="name">${e(name)}</span><span class="pill">${sc.length?total(k)+' б.':'Нет баллов'}</span>${I('chevron',17)}</button>${open?`<div class="subject-detail">${sc.map((s,i)=>`<div class="field"><label>${e(s.name.replace(/Модуль\s*(6|10|5|7)/i,'Модуль 1').replace(/Модуль\s*(11|17)/i,'Модуль 2').replace(/Модуль\s*16/i,'Доп. результат'))}</label><div class="row-actions"><input class="input" type="number" min="0" max="1000" value="${Number(s.value)||0}" data-score="${s.id}" aria-label="Баллы"><button class="btn danger" data-action="scoredelete:${s.id}" aria-label="Удалить">${I('trash',16)}</button></div></div>`).join('')||'<div class="sub">Пока нет результатов</div>'}<div class="row-actions" style="margin-top:12px">${btn('+ Модуль 1','scoreadd:'+k+':1')}${btn('+ Модуль 2','scoreadd:'+k+':2')}</div></div>`:''}</div>`}).join('')}</div>${section('Физкультура')}<div class="panel"><div class="form-grid"><label>Посещения<input class="input" type="number" min="0" data-pe="visits" value="${Number(data.pe.visits)||0}"></label><label>Баллы<input class="input" type="number" min="0" data-pe="points" value="${Number(data.pe.points)||0}"></label></div></div>`}
-function examsPage(){return `${section('Сессия',`${data.exams.length} экзаменов`)}<div class="between" style="margin-bottom:13px"><div class="sub">Даты можно редактировать</div>${btn('+ Экзамен','sheet:exam','primary')}</div><div class="list">${[...data.exams].sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999')).map(x=>`<div class="list-row"><span class="symbol">${I('book')}</span><div class="body"><strong>${e(x.subject)}</strong><small>${e(x.type)} · ${dmy(x.date)} ${e(x.time||'')} · ${e(x.room||'')}<br>${e(x.status)}</small></div><button class="btn" data-action="examedit:${e(x.id)}">${I('settings',16)}</button></div>`).join('')}</div>`}
-function prepPage(){return `${section('Подготовка к экзаменам')}<div class="list">${data.exams.map(x=>{let arr=data.prep[x.id]||[];return `<div class="panel"><div class="between"><h2>${e(x.subject)}</h2><span class="pill">${arr.filter(v=>v.done).length}/${arr.length}</span></div>${arr.map((v,i)=>`<div class="field"><label><input type="checkbox" data-prep="${e(x.id)}:${i}" ${v.done?'checked':''}> ${e(v.title)}</label><button class="btn danger" data-action="prepdelete:${e(x.id)}:${i}">${I('trash',15)}</button></div>`).join('')}<div class="row-actions" style="margin-top:10px"><input class="input" id="prep-${e(x.id)}" placeholder="Тема для повторения" style="flex:1">${btn('+','prepadd:'+e(x.id),'primary')}</div></div>`}).join('')}</div>`}
-function subjectsPage(){return `${section('Все дисциплины',`${Object.keys(S).length} предметов`)}<div class="list">${Object.entries(S).map(([k,n])=>`<div class="list-row"><span class="symbol">${e(n[0])}</span><div class="body"><strong>${e(n)}</strong><small>${data.tasks.filter(t=>t.sub===k).length} заданий · ${total(k)} баллов</small></div><button class="btn" data-action="subjectpage:${k}">${I('arrow',17)}</button></div>`).join('')}</div>`}
-// Учебники хранятся отдельно от localStorage: в IndexedDB браузера.
-const bookDBName='baumanka_subject_books_v206', bookStore='books';
-let subjectBooks=[];
-function openBookDB(){return new Promise((resolve,reject)=>{if(!('indexedDB' in window))return reject(Error('Браузер не поддерживает хранение файлов'));const req=indexedDB.open(bookDBName,1);req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains(bookStore)){const store=db.createObjectStore(bookStore,{keyPath:'id'});store.createIndex('subject','subject',{unique:false})}};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
-async function bookTransaction(mode,operation){const db=await openBookDB();try{return await new Promise((resolve,reject)=>{const tx=db.transaction(bookStore,mode),store=tx.objectStore(bookStore);let request;try{request=operation(store)}catch(err){reject(err);return}request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);tx.onerror=()=>reject(tx.error)})}finally{db.close()}}
-async function refreshSubjectBooks(){if(ui.page!=='subjectDetail'||!ui.subject)return;const key=ui.subject;try{const result=(await bookTransaction('readonly',store=>store.index('subject').getAll(key))).sort((a,b)=>b.created-a.created);if(ui.page==='subjectDetail'&&ui.subject===key){subjectBooks=result;renderPreservingPosition()}}catch(err){console.warn(err);toast('Не удалось загрузить учебники')}}
-async function addSubjectBooks(files){if(!ui.subject||!files?.length)return;const subject=ui.subject;const allowed=['application/pdf','text/plain','application/epub+zip','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/msword'];let ok=0;for(const file of files){const ext=file.name.split('.').pop().toLowerCase();if(!['pdf','epub','doc','docx','txt'].includes(ext)||file.size>80*1024*1024){toast('Форматы: PDF, EPUB, DOC, DOCX, TXT; до 80 МБ на файл');continue}try{await bookTransaction('readwrite',store=>store.put({id:crypto.randomUUID?.()||String(Date.now())+Math.random(),subject,name:file.name,type:file.type||'application/octet-stream',size:file.size,created:Date.now(),blob:file}));ok++}catch(err){console.warn(err);toast('Не хватает памяти устройства или доступ запрещён');break}}if(ok){toast('Добавлено файлов: '+ok);await refreshSubjectBooks()}}
-async function openSubjectBook(id){try{const book=await bookTransaction('readonly',store=>store.get(id));if(!book)return toast('Файл не найден');const url=URL.createObjectURL(book.blob);const link=document.createElement('a');link.href=url;link.download=book.name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}catch(err){console.warn(err);toast('Не удалось открыть файл')}}
-async function deleteSubjectBook(id){if(!confirm('Удалить этот учебник с устройства?'))return;try{await bookTransaction('readwrite',store=>store.delete(id));await refreshSubjectBooks();toast('Учебник удалён')}catch{toast('Не удалось удалить файл')}}
-let subjectTab="overview", subjectMetric=0;
-function subjectDetailPage(){const k=ui.subject,name=S[k]||k;if(!k||!S[k])return '<div class="page">Предмет не найден</div>';const scores=data.scores.filter(x=>x.sub===k),tasks=data.tasks.filter(x=>x.sub===k),active=tasks.filter(x=>!done(x)),finished=tasks.filter(done),normalize=x=>String(x||'').toLocaleLowerCase('ru-RU').replace(/ё/g,'е').replace(/[^a-zа-я0-9]/g,'');const matches=data.exams.filter(x=>{const a=normalize(x.subject),b=normalize(name);return a===b||a.includes(b)||b.includes(a)&&a.length>5||k==='aip'&&/алгоритмизац|программирован/.test(a)||k==='ang'&&/аналитическ.*геометр/.test(a)});const books=subjectBooks.filter(x=>x.subject===k);const upcoming=[];const now=today();for(let i=0;i<15;i++){const date=add(now,i);for(const l of lessons(date,parity(date)))if(l.sub===k&&(i>0||minutes(l.end)>now.getHours()*60+now.getMinutes()))upcoming.push({date,l})}const next=upcoming[0];const teachers=[...new Set(Array.from({length:14},(_,i)=>lessons(add(now,i),parity(add(now,i)))).flat().filter(l=>l.sub===k&&l.teacher).map(l=>l.teacher))];const exam=[...matches].filter(x=>x.date&&x.date>=dateISO(now)&&/экзамен/i.test(x.type||'')).sort((a,b)=>a.date.localeCompare(b.date))[0];const qs=examQuestions.filter(q=>q.sub===k);const tabs=[['overview','Обзор'],['grades','Баллы'],['tasks','Задания'],['controls','Контрольные'],['files','Материалы'],['notes','Заметки'],['teachers','Преподаватели']];
- const empty=t=>`<p class="ws-empty">${t}</p>`;const heading=(title,action='')=>`<div class="ws-section-head"><h3>${title}</h3>${action}</div>`;
- const scoreRows=scores.map(x=>`<div class="ws-row"><span>${e(x.name)}</span><strong>${Number(x.value)||0} б.</strong></div>`).join('')||empty('Баллов пока нет');
- const events=matches.map(x=>`<button class="ws-row ws-click" data-action="examedit:${e(x.id)}"><span><strong>${e(x.type||'Экзамен')}</strong><small>${e(x.date?dmy(x.date):'Дата уточняется')} · ${e(x.time||'Время уточняется')} · ${e(x.room||'Аудитория уточняется')}</small></span>›</button>`).join('')||empty('Мероприятий пока нет');
- const taskRows=items=>items.map(taskRow).join('')||empty('Заданий нет');
- const fileRows=books.map(b=>`<div class="ws-row"><span><strong>${e(b.name)}</strong><small>${(b.size/1048576).toFixed(1)} МБ</small></span><div class="ws-actions">${btn('Открыть','bookopen:'+e(b.id))}${btn('×','bookdelete:'+e(b.id))}</div></div>`).join('')||empty('Материалов пока нет');
- const folders=read('bm41_folders',{}), folderNames=Object.keys(folders[k]||{});const folderContent=folderNames.map(f=>`<details class="ws-folder"><summary>${e(f)}</summary>${books.filter(b=>folders[k][f].includes(b.id)).map(b=>`<div class="ws-row"><span>${e(b.name)}</span>${btn('Открыть','bookopen:'+e(b.id))}</div>`).join('')||empty('Папка пуста')}</details>`).join('');
- const nextRow=next?`<button class="hub-next" data-action="hubnext:${dateISO(next.date)}"><span class="hub-date"><small>${e(next.date.toLocaleDateString('ru-RU',{month:'short'}))}</small><strong>${next.date.getDate()}</strong></span><span><small>Ближайшая пара</small><strong>${e(next.l.kind||'Занятие')} · ${e(next.l.start)}</strong><small>${e(weekday(next.date))} · ${e(next.l.room||'Аудитория уточняется')}</small></span><span class="hub-chevron">›</span></button>`:empty('Нет пар в ближайшие 15 дней');
- const counts=[total(k),active.length,finished.length], labels=['Баллы','Активные','Готово'], captions=['Набрано баллов','Активных заданий','Выполненных заданий'];
- const hubIcons=['study','tasks','schedule','book','edit','user'], hubIds=['grades','tasks','controls','files','notes','teachers'], hubLabels=['Успеваемость','Задания','Контрольные','Материалы','Заметки','Преподаватели'], hubCounts=[total(k)+' б.',active.length+' активных',matches.length+' мероприятий',books.length+' файлов',notes.filter(n=>n.sub===k).length+' записей',teachers.length?teachers.length+' преподавателей':'Не указаны'];
- const hubMenu=hubIds.map((id,i)=>`<button class="hub-row" data-action="wstab:${id}"><span class="hub-icon">${I(hubIcons[i],20)||'·'}</span><span><strong>${hubLabels[i]}</strong><small>${hubCounts[i]}</small></span><span class="hub-chevron">›</span></button>`).join('');
- const views={teachers:teachers.map(t=>`<div class="ws-row">${e(t)}</div>`).join('')||empty('Преподаватели не указаны в расписании'),overview:`<div class="hub-summary"><small>${captions[subjectMetric]}</small><strong class="hub-number">${counts[subjectMetric]}</strong><div class="hub-segment" style="--hub-index:${subjectMetric}">${labels.map((v,i)=>`<button data-action="hubmetric:${i}" aria-pressed="${subjectMetric===i}">${v}</button>`).join('')}</div></div>${nextRow}<div class="smart-tools">${btn("Статус дисциплины","smart:status:"+k)}${btn("Калькулятор баллов","smart:calculator:"+k)}</div><div class="hub-menu">${hubMenu}</div>`,grades:`${heading('Начисленные баллы',btn('Редактировать','study:scores'))}${scoreRows}<p class="ws-empty">История доступна по сохранённым записям. Максимальные баллы не указаны в исходных данных.</p>`,tasks:`${heading('Активные',btn('+ Задание','wstask'))}${taskRows(active)}${heading('Выполненные')}${taskRows(finished)}`,controls:`${heading('Контрольные',btn('Добавить','wsexam'))}${events}${heading('Экзаменационные вопросы',btn('+ Вопрос','wsquestion'))}${qs.map(q=>`<div class="ws-row"><button class="v2-check ${q.done?'is-done':''}" data-action="qtoggle:${e(q.id)}" aria-label="Отметить выученным">${q.done?I('check'):''}</button><span><strong>${e(q.text)}</strong><small>${e(q.answer||'')}</small></span>${btn('Изменить','qedit:'+e(q.id))}</div>`).join('')||empty('Вопросов пока нет')}`,files:`${heading('Материалы',btn('+ Загрузить','bookpick'))}<input type="file" id="subject-book-input" accept=".pdf,.epub,.doc,.docx,.txt" multiple hidden>${fileRows}${heading('Папки',btn('+ Папка','wsfolder'))}${folderContent}${folderNames.length&&books.length?`<form id="ws-folder-form" class="ws-folder-form"><label>Файл<select name="file">${books.map(b=>`<option value="${e(b.id)}">${e(b.name)}</option>`).join('')}</select></label><label>Папка<select name="folder">${folderNames.map(f=>`<option>${e(f)}</option>`).join('')}</select></label><button class="btn" type="submit">Добавить в папку</button></form>`:''}<p class="ws-empty">PDF, EPUB, DOC, DOCX, TXT · до 80 МБ. Файлы хранятся на устройстве и не входят в резервную копию.</p>`,notes:`${heading('Заметки')}<form id="note-editor" class="form-grid"><input type="hidden" name="sub" value="${e(k)}"><label>Заголовок<input name="title" required maxlength="100"></label><label>Текст<textarea name="body" required maxlength="15000" rows="4"></textarea></label><button class="btn primary" type="submit">Сохранить заметку</button></form>${notes.filter(n=>n.sub===k).slice().reverse().map(n=>`<div class="ws-note"><div class="ws-row"><strong>${e(n.title)}</strong>${btn('×','notedelete:'+e(n.id))}</div><small>${e(n.date||'')}</small><p class="note-body">${e(n.body)}</p></div>`).join('')||empty('Заметок пока нет')}`};
- return `<div class="page subject-detail-page ws-subject hub-subject ${subjectTab==='overview'?'hub-overview':'hub-detail'}"><header class="ws-subject-header"><div><small>Дисциплина · 1 семестр · ${e(read('bm52_status',{})[k]||'Изучается')}</small><h2>${e(name)}</h2>${exam?`<small>Экзамен · через ${Math.round((new Date(exam.date+'T12:00:00')-new Date(dateISO(now)+'T12:00:00'))/86400000)} дн.</small>`:''}</div><details class="ws-color"><summary aria-label="Настройки цвета">${I('settings',18)}</summary><label>Цвет <input type="color" data-subcolor="${e(k)}" value="${e(subColor(k))}"></label></details></header><div class="ws-subject-layout"><nav class="ws-subject-tabs hub-desktop-tabs" aria-label="Разделы предмета">${tabs.map(([id,label])=>`<button class="${subjectTab===id?'ws-active':''}" aria-pressed="${subjectTab===id}" data-action="wstab:${id}">${label}</button>`).join('')}</nav><section class="ws-content ws-subject-content">${subjectTab!=='overview'?`<div class="hub-detail-heading"><h3>${tabs.find(t=>t[0]===subjectTab)?.[1]||''}</h3></div>`:''}${views[subjectTab]||views.overview}</section></div></div>`;
-}
-function calendarPage(){
- let d=ui.calendar,y=d.getFullYear(),m=d.getMonth(),first=(new Date(y,m,1).getDay()+6)%7,last=new Date(y,m+1,0).getDate();
- let selected=dateISO(ui.selected),ts=data.tasks.filter(t=>t.date===selected),ex=data.exams.filter(x=>x.date===selected),ls=calFilter==='deadlines'?[]:lessons(ui.selected);
- return `<div class="page v2-screen"><div class="v2-page-heading"><div><span class="v2-overline">ПЛАНИРОВЩИК</span><h2>Календарь дедлайнов</h2><p>Дедлайны заданий, пары и контрольные</p></div>${btn('РК / КР','page:controls')}</div>
- <div class="v2-segments"><button class="${calFilter==='all'?'selected':''}" data-action="calfilter:all">Все события</button><button class="${calFilter==='deadlines'?'selected':''}" data-action="calfilter:deadlines">Только дедлайны</button></div>
- <div class="panel"><div class="between" style="margin-bottom:14px">${btn('←','month:-1')}<strong>${d.toLocaleDateString('ru-RU',{month:'long',year:'numeric'})}</strong>${btn('→','month:1')}</div><div class="calendar">${['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(x=>`<div class="weeklabel">${x}</div>`).join('')}${Array.from({length:first},()=>'<button class="day" disabled></button>').join('')}${Array.from({length:last},(_,i)=>{let v=new Date(y,m,i+1),s=dateISO(v),hasT=data.tasks.some(t=>t.date===s&&!done(t)),hasE=data.exams.some(x=>x.date===s),has=calFilter==='deadlines'?hasT:(hasT||hasE);return `<button class="day ${s===selected?'active':''} ${has?'has':''} ${hasE&&calFilter!=='deadlines'?'has-ctrl':''}" data-action="select:${s}">${i+1}</button>`}).join('')}</div></div>
- ${section(weekday(ui.selected))}<div class="list">${ls.map(l=>`<div class="list-row"><span class="symbol">${I('clock')}</span><div class="body"><strong><i class="sub-dot-sm" style="background:${subColor(l.sub)}"></i>${e(S[l.sub]||l.sub)}</strong><small>${e(l.start)}–${e(l.end)} · ${e(l.room)}</small></div></div>`).join('')}${ts.map(t=>`<div class="list-row"><span class="symbol">${I('check')}</span><div class="body"><strong>${e(t.title)}</strong><small><i class="sub-dot-sm" style="background:${subColor(t.sub)}"></i>${e(S[t.sub]||t.sub)} · ${e(t.status)}</small></div><button class="btn" data-action="taskedit:${t.id}">${I('settings',15)}</button></div>`).join('')}${calFilter==='deadlines'?'':ex.map(x=>`<div class="list-row"><span class="symbol">${I('book')}</span><div class="body"><strong>${e(x.subject)}</strong><small>${e(x.type||'Экзамен')} · ${e(x.time||'Время уточняется')}</small></div></div>`).join('')}${(!ls.length&&!ts.length&&(calFilter==='deadlines'||!ex.length))?'<div class="empty">На этот день событий нет</div>':''}</div></div>`;
-}
-function passDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open('bm62_private_pass',1);r.onupgradeneeded=()=>r.result.createObjectStore('images');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
-async function passImage(file){const db=await passDB();return new Promise((resolve,reject)=>{const tx=db.transaction('images',file?'readwrite':'readonly'),store=tx.objectStore('images'),r=file?store.put(file,'qr'):store.get('qr');tx.oncomplete=()=>{db.close();resolve(r.result)};tx.onerror=()=>{db.close();reject(tx.error)};tx.onabort=()=>{db.close();reject(tx.error)}})}
-async function openPass(){if(document.getElementById('tg-pass'))return;const d=document.createElement('dialog');d.id='tg-pass';d.innerHTML='<header><strong>Пропуск</strong><button type="button" class="tg-pass-close" aria-label="Закрыть">×</button></header><div class="tg-pass-body"><img alt="QR-код пропуска" hidden><p>Загрузите фотографию QR-кода вашего пропуска.</p></div><footer><label>Выбрать или заменить фото<input type="file" accept="image/*" hidden></label><small>Фото хранится только на этом устройстве</small></footer>';document.body.append(d);let url='',y=0;const img=d.querySelector('img'),msg=d.querySelector('p');const show=blob=>{if(!blob||!d.isConnected)return;if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(blob);img.src=url;img.hidden=false;msg.hidden=true};d.addEventListener('close',()=>{if(url)URL.revokeObjectURL(url);d.remove();document.documentElement.classList.remove('tg-pass-open')});d.querySelector('button').onclick=()=>d.close();d.addEventListener('touchstart',ev=>{y=ev.touches[0].clientY},{passive:true});d.addEventListener('touchend',ev=>{if(ev.changedTouches[0].clientY-y>100)d.close()},{passive:true});d.querySelector('input').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;if(!f.type.startsWith('image/')||f.size>20e6){toast('Выберите изображение до 20 МБ');return}try{await passImage(f);show(f)}catch{toast('Не удалось сохранить фото')}};d.showModal();document.documentElement.classList.add('tg-pass-open');try{show(await passImage())}catch{msg.textContent='Не удалось открыть локальное хранилище.'}}
-function profilePage(){return `<div class="page bm342-profile"><div class="panel"><div class="between"><div><div class="kicker">СТУДЕНТ · ИУ5</div><h2 style="font-size:24px;margin:8px 0">${e(data.name||'Александр')}</h2><div class="sub">МГТУ им. Н. Э. Баумана<br>ИУ5-14/4 · 1 курс</div></div>${data.avatar?`<img class="profile-photo" src="${e(data.avatar)}" alt="Аватар">`:`<span class="symbol" style="width:75px;height:75px">${I('user',32)}</span>`}</div><details class="tg-profile-edit"><summary aria-label="Редактировать профиль">${I('pencil')} Редактировать</summary><div class="row-actions">${btn('Изменить имя','sheet:name')}${btn('Выбрать фото','avatar')}${data.avatar?btn('Удалить фото','avatarclear'):''}</div></details><input type="file" id="avatar-file" accept="image/*" hidden></div> <button class="fun-profile-link tg-pass-link" data-action="passopen">${I('qr')} Пропуск <span>QR-код →</span></button><button class="fun-profile-link" data-action="page:settings">${I('settings')} Настройки <span>Интерфейс · темы →</span></button><button class="fun-profile-link" data-action="page:fun">${I('game')} Развлечения <span>Хомяк · гороскоп →</span></button></div>`}
-function settingsPage(){return `<div class="page bm342-settings"><h2>Настройки</h2>${compactSettings()}<section class="panel"><h3>Облачная синхронизация</h3><p class="sub" id="bm-cloud-status">${e(cloud.state().status)}</p><button class="btn" data-action="cloudsettings">Настроить облако</button></section><section class="panel ny-settings"><div class="bm-season-box"><div><strong>Новогоднее оформление</strong><small>Гирлянда, снежные шапки и праздничные детали. Снегопад настраивается отдельно.</small></div><button class="bm-switch ${holidayEnabled()?'is-on':''}" role="switch" aria-checked="${holidayEnabled()}" aria-label="Новогоднее оформление" data-action="togglenewyear"><i></i></button></div></section>${section('Внешний вид · Темы и сезоны')}<div class="panel appearance-panel"><div class="bm-season-box"><div><strong>Фон темы</strong><small>Мягкий свет в цвет выбранной палитры</small></div><button class="bm-switch ${read('bm_theme_background',true)?'is-on':''}" role="switch" aria-checked="${read('bm_theme_background',true)}" aria-label="Фон темы" data-action="themebackground"><i></i></button></div><div class="bm-season-box"><div><strong>Авто-тема по времени года</strong><small>${isAutoSeason()?`Включена · сейчас активна тема «${seasonLabels[getSeasonTheme()]}»`:`Выключена · сейчас сезон «${seasonLabels[getSeasonTheme()]}»`}</small></div><button type="button" class="bm-switch ${isAutoSeason()?'is-on':''}" data-action="autoseason" role="switch" aria-checked="${isAutoSeason()}" aria-label="Автоматическая тема по времени года"><i></i></button></div><div class="sub" style="margin:14px 0 12px">Сезонные и основные темы · выбор вручную отключает авто-сезон</div><div class="theme-grid">${[['dark','☾','BMSTU Dark','Тёмная синяя'],['light','☀','BMSTU Light','Светлая синяя'],['winter','❄','Зима','Ледяной синий'],['spring','❀','Весна','Свежая мята'],['summer','☀','Лето','Тёплое солнце'],['autumn','🍂','Осень','Уютный янтарь'],['alt','✦','Violet','Фиолетовая'],['ocean','≈','Ocean','Океан'],['rose','✿','Rose','Розовая'],['forest','♣','Forest','Лесная'],['sand','◌','Sand','Песочная'],['ember','◆','Ember','Огненная'],['mono','◧','Mono','Монохром'],['gta6','✺','GTA 6','Неоновый закат'],['custom','◈','YOUR//STYLE','Своя']].map(([id,icon,name,description])=>{const active=effectiveTheme()===id;return `<button type="button" class="theme-choice ${active?'selected':''}" data-action="theme:${id}" aria-pressed="${active}"><span class="theme-swatch swatch-${id}">${icon}</span><strong>${name}</strong><small>${description}</small></button>`}).join('')}</div><div class="custom-controls"><div class="sub">Своя тема: цвет, фон и мягкость стекла. Изображение хранится только на этом устройстве.</div><label>Цвет акцентов <input id="custom-accent" type="color" value="${e(readCustomTheme().accent)}"></label><label>Прозрачность карточек <input id="custom-opacity" type="range" min="65" max="100" value="${readCustomTheme().opacity}"></label><div class="row-actions">${btn('Выбрать фон','wallpaper')}${btn('Убрать фон','wallpaperclear')}</div><input id="wallpaper-file" type="file" accept="image/*" hidden></div></div>${section('Режимы и уведомления')}<div class="panel" style="display:grid;gap:12px"><div class="bm-season-box"><div><strong>Падающий снег</strong><small>${snowEnabled()?'Включён · во всех разделах':'Выключен'}</small></div><button type="button" class="bm-switch ${snowEnabled()?'is-on':''}" data-action="togglesnow" role="switch" aria-checked="${snowEnabled()}" aria-label="Падающий снег"><i></i></button></div><div class="bm-season-box"><div><strong>Уведомления о начале пары</strong><small>${isNotifyOn()?'Включены · напоминание за 10 минут до пары':'Выключены · браузерные уведомления и тосты'}</small></div><button type="button" class="bm-switch ${isNotifyOn()?'is-on':''}" data-action="togglenotify" role="switch" aria-checked="${isNotifyOn()}" aria-label="Уведомления о начале пары"><i></i></button></div><div class="bm-season-box"><div><strong>Экзаменационный режим</strong><small>${isExamMode()?'Включён · главная показывает сессию и базу вопросов':'Выключен · обычный учебный день'}</small></div><button type="button" class="bm-switch ${isExamMode()?'is-on':''}" data-action="exammode" role="switch" aria-checked="${isExamMode()}" aria-label="Экзаменационный режим"><i></i></button></div></div>${section('Настройки главного экрана')}<div class="panel bento-profile-settings"><div class="between"><div><strong>Расположение виджетов</strong><p class="sub" style="margin:7px 0 0">Меняй порядок карточек на главной. Настройки сохраняются на этом устройстве.</p></div></div><div class="row-actions" style="margin-top:14px">${btn(bentoEditMode?'Завершить настройку':'Настроить виджеты','bentoedit','primary')}${btn('Сбросить порядок','bentoreset')}</div>${bentoEditMode?'<p class="sub" style="margin-top:10px">Режим перестановки включён. Перетащи карточки на главной, затем вернись сюда и нажми «Завершить настройку».</p>':''}</div>${section('Резервное копирование')}<div class="panel"><p class="sub">Переносит данные старого сайта, задания, баллы, экзамены, аватарку и изменения расписания. Файлы хранятся на твоём устройстве.</p><div class="row-actions">${btn(I('download')+' Скачать копию','backup','primary')}${btn('Восстановить','restore')}</div><input type="file" id="backup-file" accept="application/json,.json" hidden></div>${section('Приложение')}<div class="panel"><div class="sub">Версия приложения: ${APP_VERSION} · Liquid Glass. Данные хранятся локально. Для синхронизации между устройствами потребуется сервер.</div></div></div>`}
-function photoThumbs(photos){return photos.map((p,pi)=>`<div class="task-thumb-edit"><img src="${e(p)}" alt=""><button type="button" data-action="taskphotodel:${pi}" aria-label="Удалить фото">×</button></div>`).join('')}
-function updatePhotoThumbs(){const thumbs=document.querySelector('#editor .task-thumbs');if(thumbs)thumbs.innerHTML=photoThumbs(tempTaskPhotos||[])}
-async function attachTaskPhotos(input){
- const form=input.form,save=form.querySelector('[type=submit]');
- const files=Array.from(input.files||[]);input.value='';
- if(tempTaskPhotos===null){const id=String(ui.sheet).split('|')[1];tempTaskPhotos=[...(data.tasks.find(x=>String(x.id)===id)?.photos||[])]}
- const draft=tempTaskPhotos;
- save.disabled=true;input.disabled=true;form.dataset.attaching='true';
- try{
-   for(const file of files){
-     if(draft.length>=3)break;
-     if(!file.type.startsWith('image/'))continue;
-     const url=URL.createObjectURL(file);
-     try{
-       const image=new Image();image.src=url;await image.decode();
-       if(!form.isConnected||draft!==tempTaskPhotos)return;
-       const canvas=document.createElement('canvas'),scale=Math.min(1,800/Math.max(image.width,image.height));
-       canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));
-       canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
-       draft.push(canvas.toDataURL('image/jpeg',.72));updatePhotoThumbs();
-     }finally{URL.revokeObjectURL(url)}
-   }
- }catch{if(form.isConnected)toast('Не удалось прочитать фотографию')}
- finally{save.disabled=false;input.disabled=false;delete form.dataset.attaching}
-}
-function sheet(){if(!ui.sheet)return '';let [kind,id]=ui.sheet.split('|'),obj=kind==='task'?data.tasks.find(x=>String(x.id)===id):kind==='exam'?data.exams.find(x=>String(x.id)===id):null;const input=(label,key,value='',type='text')=>`<label>${label}<input class="input" name="${key}" type="${type}" value="${e(value)}"></label>`;let content='';if(kind==='task')content=`<h2>${obj?'Редактировать задание':'Новое задание'}</h2><form id="editor" class="form-grid">${input('Название','title',obj?.title||'') }<label>Предмет<select name="sub">${Object.entries(S).map(([k,v])=>`<option value="${k}" ${(obj?.sub===k||(!obj&&ui.page==='subjectDetail'&&ui.subject===k))?'selected':''}>${e(v)}</option>`).join('')}</select></label>${input('Дата','date',obj?.date||dateISO(today()),'date')}<label>Статус<select name="status">${['Не начато','В процессе','Готово','Сдано','Принято'].map(v=>`<option ${obj?.status===v?'selected':''}>${v}</option>`).join('')}</select></label><label class="wide">Примечание<textarea name="note">${e(obj?.note||'')}</textarea></label><div class="wide"><div class="between" style="margin-bottom:8px"><span class="small muted">Фотографии к заданию (до 3 шт.)</span><button type="button" class="btn" data-action="taskphotopick">+ Прикрепить фото</button></div><input type="file" id="task-photo-input" accept="image/*" multiple hidden><div class="task-thumbs">${photoThumbs(tempTaskPhotos??obj?.photos??[])}</div></div><div class="row-actions wide"><button class="btn primary" type="submit">Сохранить</button>${obj?`<button type="button" class="btn danger" data-action="taskdelete:${obj.id}">Удалить</button>`:''}</div></form>`;
-else if(kind==='exam')content=`<h2>${obj?'Редактировать экзамен':'Новый экзамен'}</h2><form id="editor" class="form-grid">${input('Предмет','subject',obj?.subject||'')}<label>Тип<select name="type">${['Экзамен','Распределённый экзамен','Зачёт','РК'].map(v=>`<option ${obj?.type===v?'selected':''}>${v}</option>`).join('')}</select></label>${input('Дата','date',obj?.date||'','date')}${input('Время','time',obj?.time||'','time')}${input('Аудитория','room',obj?.room||'')}<label>Статус<select name="status">${['Запланирован','Дата уточняется','Сдан'].map(v=>`<option ${obj?.status===v?'selected':''}>${v}</option>`).join('')}</select></label><div class="row-actions wide"><button type="submit" class="btn primary">Сохранить</button>${obj?`<button type="button" class="btn danger" data-action="examdelete:${e(obj.id)}">Удалить</button>`:''}</div></form>`;
-else if(kind==='lesson')content=`<h2>Добавить пару · ${e(weekday(ui.date))}</h2><p class="sub">Пара сохранится для всех ${['воскресений','понедельников','вторников','сред','четвергов','пятниц','суббот'][ui.date.getDay()]} выбранной недели (${e(parityName(ui.date))}).</p><form id="editor" class="form-grid"><label>Предмет<select name="sub">${Object.entries(S).map(([k,v])=>`<option value="${k}">${e(v)}</option>`).join('')}</select></label>${input('Начало','start','08:30','time')}${input('Конец','end','10:00','time')}${input('Аудитория','room')}${input('Преподаватель','teacher')}<label>Тип<select name="kind">${['Семинар','Лекция','Лаб. работа','Практика','Занятие'].map(v=>`<option>${v}</option>`).join('')}</select></label><div class="wide"><button class="btn primary" type="submit">Сохранить пару</button></div></form>`;
-else if(kind==='change')content=`<h2>Изменение пары</h2><form id="editor" class="form-grid"><label>Пара<select name="index">${((seed.schedule[ui.date.getDay()]||{})[ui.week??parity(ui.date)]||[]).map((l,i)=>`<option value="${i}">${i+1}. ${e(S[l.sub]||l.sub)}</option>`).join('')}</select></label><label>Изменение<select name="mode"><option value="cancel">Отмена</option><option value="move">Перенос</option></select></label>${input('Начало','start','','time')}${input('Конец','end','','time')}${input('Аудитория','room','')}<div class="row-actions wide"><button class="btn primary" type="submit">Сохранить</button></div></form>`;
-else if(kind==='name')content=`<h2>Имя профиля</h2><form id="editor" class="form-grid">${input('Как к тебе обращаться','name',data.name)}<div class="wide"><button class="btn primary" type="submit">Сохранить</button></div></form>`;
-else if(kind==='question'){const q=examQuestions.find(x=>String(x.id)===id);content=`<h2>${q?'Редактировать вопрос':'Новый вопрос к экзамену'}</h2><form id="editor" class="form-grid"><label class="wide">Предмет<select name="sub">${Object.entries(S).map(([k,v])=>`<option value="${k}" ${(q?.sub||qFilter.sub)===k?'selected':''}>${e(v)}</option>`).join('')}</select></label><label class="wide">Текст вопроса<textarea name="text" required rows="3" placeholder="Например: Теорема Лагранжа о конечных приращениях">${e(q?.text||'')}</textarea></label><label class="wide">Краткий ответ / заметка (необязательно)<textarea name="answer" rows="4" placeholder="Ключевые формулы, определения…">${e(q?.answer||'')}</textarea></label><div class="row-actions wide"><button class="btn primary" type="submit">Сохранить</button>${q?`<button type="button" class="btn danger" data-action="qdelete:${e(q.id)}">Удалить</button>`:''}</div></form>`;}
-else if(kind==='photoview'){const [tid,pi]=id.split(':');const t=data.tasks.find(x=>String(x.id)===tid);const src=t?.photos?.[Number(pi)];content=src?`<h2>${e(t.title)}</h2><img class="photo-lightbox-img" src="${e(src)}" alt="Фото задания">`:'<p>Фото не найдено</p>';}
-else if(kind==='quickmenu'){const [lpType,lpId]=id.split(':');if(lpType==='lesson'){content=`<h2>${e(S[lpId]||lpId)}</h2><div class="list">${btn('Открыть страницу предмета','subjectpage:'+lpId,'primary')}${btn('Добавить задание по предмету','quicktask:'+lpId)}${btn('Открыть вопросы к экзамену','quickq:'+lpId)}<label class="panel between"><span>Цвет предмета</span><input type="color" data-subcolor="${e(lpId)}" value="${e(subColor(lpId))}"></label></div>`}else if(lpType==='task'){const t=data.tasks.find(x=>String(x.id)===lpId);content=t?`<h2>${e(t.title)}</h2><div class="list">${btn(done(t)?'Вернуть в активные':'Отметить выполненным','tasktoggle:'+t.id,'primary')}${btn('Редактировать / фото','taskedit:'+t.id)}${btn(t.pinned?'Открепить':'Закрепить','pin:'+t.id)}${btn('Удалить задание','taskdelete:'+t.id,'danger')}</div>`:'<p>Задание не найдено</p>';}}
-else if(kind==='subject'){let k=id;content=`<h2>${e(S[k])}</h2><div class="sub">Баллы: ${total(k)} · Задания: ${data.tasks.filter(t=>t.sub===k).length}</div>${section('Результаты')}${data.scores.filter(s=>s.sub===k).map(s=>`<div class="field"><label>${e(s.name)}</label><strong>${s.value} б.</strong></div>`).join('')||'<div class="sub">Пока нет баллов</div>'}${section('Задания')}${data.tasks.filter(t=>t.sub===k).map(t=>`<div class="field"><label>${e(t.title)}</label><span class="pill">${e(t.status)}</span></div>`).join('')||'<div class="sub">Заданий нет</div>'}`}
-return `<div class="sheet-backdrop ${kind==='task'?'task-editor-backdrop':''}" data-action="close"><div class="sheet" role="dialog" aria-modal="true" aria-label="Редактирование"><div class="between" style="margin-bottom:14px"><span class="kicker">МОЯ БАУМАНКА · NOVA</span>${btn('Закрыть','close')}</div>${content}</div></div>`}
-
-const zodiacSigns=['Овен','Телец','Близнецы','Рак','Лев','Дева','Весы','Скорпион','Стрелец','Козерог','Водолей','Рыбы'];
-// 180 different predictions per zodiac sign. The cycle visits every prediction once.
-const horoscopeBank=window.BAUMAN_HOROSCOPE;
-function dailyHoroscope(sign, day, offset=0){
- const si=Math.max(0,zodiacSigns.indexOf(sign));
- const dayNumber=Math.floor(Date.UTC(day.getFullYear(),day.getMonth(),day.getDate())/86400000);
- const position=((dayNumber*73+si*37+offset)%180+180)%180; // 73 and 180 are coprime
- const lead=horoscopeBank.starts[Math.floor(position/12)];
- const ending=horoscopeBank.ends[position%12];
- return horoscopeBank.intro[sign]+' '+lead+' '+ending;
-}
-const funAdvice=['Совет дня: открой конспект хотя бы на пять минут. Космос охуеет от неожиданности.','Талисман дня: рабочая ручка. Редкий артефакт, не потеряй.','Счастливое число: 2. Столько вкладок браузера закрой перед учёбой.','Космический лайфхак: сначала сохрани файл, потом экспериментируй.','Не спорь с компилятором. Он упрямее тебя и, к сожалению, прав чаще.','Звёзды советуют нормально поесть и выспаться. Да, даже гороскоп устал от твоего расписания.'];
-function funPage(){return `<div class="page fun-page tg-fun"><div class="fun-intro"><span class="kicker">BAUMAN · AFTER HOURS</span><h2>Развлечения</h2><p>Перерыв тоже по расписанию.</p></div><button class="tg-fun-card tg-ham" data-action="page:hamster"><small>МИНИ-ИГРА</small><span class="tg-fun-art">🐹</span><h2>Бауманский хомяк</h2><strong>${fun.taps.toLocaleString('ru-RU')}</strong><small>Твои тапсы · Играть →</small></button><div class="tg-fun-grid"><button class="tg-fun-card tg-horo" data-action="page:horoscope">${I('orbit',30)}<h3>Гороскоп</h3><small>Прогноз на сегодня →</small></button><button class="tg-fun-card" data-action="page:wardrobe">${I('shirt',30)}<h3>Гардероб · Братва</h3><small>${e(hamsterCurrent().name)} →</small></button></div></div>`}
-function hamsterPage(){return `<div class="page fun-page tg-fun"><section class="panel hamster-panel tg-game"><div class="between"><h2>Бауманский хомяк</h2><button class="icon-btn" data-action="page:wardrobe" aria-label="Гардероб">${I('shirt')}</button></div><div class="hamster-score-label">ТВОИ ТАПСЫ</div><div id="hamster-score" class="hamster-score" aria-live="polite">${fun.taps.toLocaleString('ru-RU')}</div><button id="hamster-button" class="hamster-button" data-action="hamster" aria-label="Тапнуть хомяка">${hamsterFace()}</button><p class="sub">Нажимай, чтобы собирать тапсы</p><div class="tg-game-stats"><div><small>За нажатие</small><strong>+1</strong></div><div><small>Активный скин</small><strong>${e(hamsterCurrent().name)}</strong></div></div>${btn('Открыть гардероб','page:wardrobe')}${btn('Сбросить счётчик','hamsterreset')}</section></div>`}
-function wardrobePage(){return `<div class="page fun-page tg-fun tg-wardrobe">${hamsterWardrobe()}</div>`}
-function horoscopePage(){let day=Math.floor(new Date().setHours(0,0,0,0)/86400000),signIndex=zodiacSigns.indexOf(fun.sign),forecast=dailyHoroscope(fun.sign,new Date(),read('bm60_horo',{}).date===dateISO(today())?Number(read('bm60_horo',{}).offset)||0:0),advice=funAdvice[((day+signIndex*3)%funAdvice.length+funAdvice.length)%funAdvice.length],chaos=25+((day*17+signIndex*29)%76);return `<div class="page fun-page tg-fun tg-horoscope"><section class="panel horoscope-panel"><div class="kicker">КОСМИЧЕСКИЙ ПИЗДЕЦ</div><h2>Ебанутый гороскоп</h2><p class="sub">Сатирический прогноз, основанный на чистом абсурде. Звёзды за твои оценки не отвечают.</p><label class="fun-select-label">Твой знак зодиака<select class="input" id="zodiac-select" aria-label="Знак зодиака">${zodiacSigns.map(z=>`<option ${fun.sign===z?'selected':''}>${z}</option>`).join('')}</select></label><div class="zodiac-orbit"><div class="zodiac-star">✦</div><div class="zodiac-name">${e(fun.sign)}</div><div class="zodiac-date">${weekday(today())}</div></div><div class="fun-chaos"><div class="between"><span>УРОВЕНЬ АКАДЕМИЧЕСКОГО ПИЗДЕЦА</span><strong>${chaos}%</strong></div><div class="fun-chaos-track"><i style="width:${chaos}%"></i></div></div><div class="horoscope-message">${e(forecast)}</div><button class="btn" data-action="hororefresh">Обновить гороскоп</button><div class="fun-advice">${e(advice)}</div><div class="sub">180 неповторяющихся дней для каждого знака. Всё это шутка, а не реальное предсказание.</div></section></div>`}
-
-// The moving time cursor is positioned against actual lesson geometry, not fixed pixels.
-// It remains accurate if cards wrap, the viewport changes, or lessons are edited.
-function updateLiveTimeline(){
- const track=document.querySelector('.v2-timeline[data-schedule-date]');
- const line=track?.querySelector('#live-clock-line');
- if(!line)return;
- const now=new Date();
- if(track.dataset.scheduleDate!==dateISO(now)){line.hidden=true;return}
- const rows=[...track.querySelectorAll('.v2-lesson[data-start][data-end]')];
- const minute=now.getHours()*60+now.getMinutes();
- for(const row of rows){const a=minutes(row.dataset.start),b=minutes(row.dataset.end),p=row.querySelector('.tg-progress');if(p){p.hidden=!(minute>=a&&minute<b);p.firstElementChild.style.width=Math.max(0,Math.min(100,(minute-a+now.getSeconds()/60)/(b-a)*100))+'%'}}
- for(const gap of track.querySelectorAll('.tg-break')){const a=minutes(gap.dataset.from),b=minutes(gap.dataset.until),left=Math.max(0,b*60-minute*60-now.getSeconds());gap.querySelector('small').textContent=minute>=a&&minute<b?`Перерыв · осталось ${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}`:`Перерыв · ${b-a} мин`}
-
- for(const row of rows){const live=minutes(row.dataset.start)<=minute&&minute<minutes(row.dataset.end);row.classList.toggle('is-live',live);row.classList.toggle('is-past',minute>=minutes(row.dataset.end));const top=row.querySelector('.v2-lesson-top');if(live&&!top.querySelector('b'))top.insertAdjacentHTML('beforeend','<b>Сейчас</b>');if(!live)top.querySelector('b')?.remove()}
- if(!rows.length){line.hidden=true;return}
- const clock=now.getHours()*60+now.getMinutes()+now.getSeconds()/60;
- const start=minutes(rows[0].dataset.start),end=minutes(rows[rows.length-1].dataset.end);
- if(clock<start||clock>end){line.hidden=true;return}
- const base=track.getBoundingClientRect();
- const locations=rows.map(row=>{const rect=row.getBoundingClientRect();return {start:minutes(row.dataset.start),end:minutes(row.dataset.end),top:rect.top-base.top,bottom:rect.bottom-base.top}});
- let y=locations[0].top;
- for(let i=0;i<locations.length;i++){
-  const item=locations[i],next=locations[i+1];
-  if(clock>=item.start&&clock<=item.end){y=item.top+(item.bottom-item.top)*Math.min(1,Math.max(0,(clock-item.start)/Math.max(1,item.end-item.start)));break}
-  if(next&&clock>item.end&&clock<next.start){y=item.bottom+(next.top-item.bottom)*(clock-item.end)/Math.max(1,next.start-item.end);break}
- }
- line.hidden=false;
- line.style.top=`${Math.max(0,Math.min(track.offsetHeight,y))}px`;
- line.querySelector('#live-clock-time').textContent=`${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
-}
-function pureSetMenu(open){
- const root=document.documentElement,rail=document.getElementById('bm-desktop');
- root.classList.toggle('pure-menu-open',open);
- document.querySelector('.pure-menu-button')?.setAttribute('aria-expanded',String(open));
- if(rail&&matchMedia('(max-width:959px)').matches){rail.inert=!open;if(open)rail.querySelector('button')?.focus({preventScroll:true});else if(rail.contains(document.activeElement))document.querySelector('.pure-menu-button')?.focus({preventScroll:true})}
-}
-function pureCloseMenu(){if(document.documentElement.classList.contains('pure-menu-open'))pureSetMenu(false)}
-function pureMenuSync(){const rail=document.getElementById('bm-desktop');if(rail&&!ui.sheet)rail.inert=matchMedia('(max-width:959px)').matches?!document.documentElement.classList.contains('pure-menu-open'):read('bm34_sidebar',false)}
-document.addEventListener('click',ev=>{if(ev.target.closest?.('#pure-menu-scrim'))pureCloseMenu();else if(ev.target.closest?.('#bm-desktop button'))pureCloseMenu()},true);
-document.addEventListener('keydown',ev=>{if(ev.key==='Escape')pureCloseMenu()});
-matchMedia('(min-width:960px)').addEventListener?.('change',()=>{pureCloseMenu();pureMenuSync();syncEditorViewport()});
-function flowRail(oldY){const rail=document.getElementById('bm-desktop');if(!rail||!matchMedia('(min-width:960px)').matches)return;const b=rail.querySelector('button.selected');if(!b)return;const lens=document.createElement('div');lens.className='flow-rail-lens';rail.prepend(lens);const r=rail.getBoundingClientRect(),t=b.getBoundingClientRect(),y=t.top-r.top+rail.scrollTop;lens.style.height=t.height+'px';lens.style.transform=`translateY(${y}px)`;if(Number.isFinite(oldY)){lens.style.transition='none';lens.style.transform=`translateY(${oldY-r.top+rail.scrollTop}px)`;requestAnimationFrame(()=>{requestAnimationFrame(()=>{lens.style.transition='';lens.style.transform=`translateY(${y}px)`})})}}
-function closeFlowMenu(){const m=document.querySelector('.flow-mode-menu');if(m)m.hidden=true;document.querySelector('.pure-menu-button')?.setAttribute('aria-expanded','false')}
-function flowLesson(i){const l=lessons(ui.date)[i];if(!l)return;const d=smartDialog(S[l.sub]||l.sub,`<p class="sub">${e(weekday(ui.date))} · ${e(l.kind||'Занятие')}</p><div class="flow-lesson-details"><div>Время <b>${e(l.start)}–${e(l.end)}</b></div><div>Аудитория <b>${e(l.room||'Не указана')}</b></div><div>Преподаватель <b>${e(l.teacher||'Не указан')}</b></div></div><div class="flow-settings-list">${[['Открыть дисциплину','subjectpage:'+l.sub],['Изменить занятие','flowedit:'+i+':edit'],['Перенести занятие','flowedit:'+i+':move'],['Удалить занятие','flowedit:'+i+':delete']].map(([label,act])=>`<button class="flow-setting-row" data-action="${e(act)}">${label}<span>›</span></button>`).join('')}</div>`);d.querySelector('[data-action^="subjectpage:"]').addEventListener('click',()=>d.close())}
-function flowDecorate(main){const homeMode=ui.page==='home'||ui.page==='study'&&ui.study==='hub';const mobile=main.querySelector('.pure-mobile-tools');if(mobile){if(!homeMode)mobile.remove();else{mobile.innerHTML=`<button class="pure-menu-button" data-action="flowmenu" aria-label="Выбрать рабочую область" aria-expanded="false" aria-controls="flow-mode-menu"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 16h10"/></svg></button><div class="flow-mode-menu" id="flow-mode-menu" hidden><small>Рабочая область</small><button data-action="dockmode:today" aria-pressed="${dockMode==='today'}">${I('home')} Сегодня ${dockMode==='today'?'✓':''}</button><button data-action="dockmode:study" aria-pressed="${dockMode==='study'}">${I('study')} Учёба ${dockMode==='study'?'✓':''}</button></div>`;if(ui.page==='study')main.prepend(mobile)}}
- if(ui.page!=='settings')return;const page=main.querySelector('.bm342-settings');if(!page)return;const panels=[...page.children].filter(x=>x.matches('.panel'));const groups=[['appearance','Оформление','Темы, фон и компактность','settings'],['interface','Интерфейс','Навигация и режимы','home'],['widgets','Виджеты','Главный экран','book'],['winter','Новогодний режим','Снег и гирлянда','sun'],['cloud','Облачная синхронизация',cloud.state().status,'cloud'],['notify','Уведомления','Напоминания о парах','clock'],['data','Данные','Резервные копии','download'],['about','О приложении','Версия 6.2','study']];const buckets=Object.fromEntries(groups.map(([k])=>[k,[]]));const compact=panels[0],modes=panels[4];if(compact){const labels=[...compact.querySelectorAll('label')];const seg=compact.querySelector('.bm34-segments');buckets.appearance.push(seg);buckets.interface.push(labels[0]);buckets.widgets.push(labels[1],compact.querySelector('.btn'));buckets.winter.push(labels[2])}buckets.cloud.push(panels[1]);buckets.winter.push(panels[2]);buckets.appearance.push(panels[3]);if(modes){const rows=[...modes.querySelectorAll('.bm-season-box')];buckets.winter.push(rows[0]);buckets.notify.push(rows[1]);buckets.interface.push(rows[2])}buckets.widgets.push(panels[5]);buckets.data.push(panels[6]);buckets.about.push(panels[7]);page.replaceChildren();const h=document.createElement('h2');h.textContent=settingsCategory?(groups.find(x=>x[0]===settingsCategory)?.[1]||'Настройки'):'Настройки';page.append(h);if(settingsCategory&&buckets[settingsCategory]){const wrap=document.createElement('div');wrap.className='flow-setting-body';buckets[settingsCategory].filter(Boolean).forEach(n=>wrap.append(n));page.append(wrap);if(settingsCategory==='notify')wrap.insertAdjacentHTML('beforeend',btn('Журнал уведомлений','smart:notices'));return}for(const list of [groups.slice(0,4),groups.slice(4)]){const wrap=document.createElement('div');wrap.className='flow-settings-list';wrap.innerHTML=list.map(([k,t,d,ico])=>`<button class="flow-setting-row" data-action="flowsettings:${k}"><i>${I(ico)}</i><div><strong>${e(t)}</strong><small>${e(d)}</small></div><span>›</span></button>`).join('');page.append(wrap)}}
-document.addEventListener('click',ev=>{if(!ev.target.closest?.('.pure-mobile-tools'))closeFlowMenu()},true);
-document.addEventListener('keydown',ev=>{if(ev.key==='Escape')closeFlowMenu()});
-function render(){document.documentElement.dataset.newyear=String(holidayEnabled());document.documentElement.dataset.drop=String(read('bm51_drop',false));document.documentElement.dataset.density=compactPrefs().density;syncSnow();const pages={home,schedule:schedulePage,tasks:tasksPage,study:studyPage,calendar:calendarPage,subjectDetail:subjectDetailPage,nachert:nachertPage,profile:profilePage,settings:settingsPage,controls:controlsPage,pe:pePage,fun:funPage,hamster:hamsterPage,wardrobe:wardrobePage,horoscope:horoscopePage};const app=document.getElementById('app');if(!app.querySelector('#nova-content'))app.innerHTML='<div id="page-scroll"><main id="nova-content" class="shell"></main></div><button id="bento-sidebar-toggle" type="button" aria-label="Показать или скрыть боковую панель" aria-expanded="false" title="Показать меню">☰</button><div id="nova-sheet"></div>';const main=app.querySelector('#nova-content');let desk=document.getElementById('bm-desktop');const oldRailY=desk?.querySelector('.flow-rail-lens')?.getBoundingClientRect().top;const railKey=[ui.page,ui.study,isExamMode(),effectiveTheme(),isAutoSeason()].join('/');if(!desk||desk.dataset.state!==railKey){if(desk)desk.outerHTML=desktopNav();else app.insertAdjacentHTML('afterbegin',desktopNav());document.getElementById('bm-desktop').dataset.state=railKey;flowRail(oldRailY)}const next=head()+(pages[ui.page]||home)();const motionKey=ui.page+'|'+(ui.page==='study'?ui.study:ui.page==='subjectDetail'?ui.subject+'|'+subjectTab:'');const changing=main.dataset.motionKey!==motionKey;main.dataset.motionKey=motionKey;main.dataset.page=ui.page;main.classList.toggle('page-enter',changing);main.innerHTML=next;applyBentoLayout();compactDecorate(main);flowDecorate(main);if(!document.getElementById('pure-menu-scrim'))app.insertAdjacentHTML('beforeend','<div id="pure-menu-scrim" aria-hidden="true"></div>');pureMenuSync();let navigation=document.getElementById('nova-nav');if(!navigation){navigation=document.createElement('div');navigation.id='nova-nav';document.body.appendChild(navigation);}const dk=[dockMode,ui.page,ui.study].join('/');if(navigation.dataset.page!==dk){if(navigation.dataset.mode===dockMode&&navigation.querySelector('.nav-indicator')){const idx=dockIndex();navigation.querySelector('.nav-indicator').style.transform=`translateX(${idx*100}%)`;navigation.querySelectorAll('.nav button').forEach((b,i)=>{b.classList.toggle('active',i===idx);b.setAttribute('aria-current',i===idx?'page':'false')});navigation.querySelector('.dock-quick')?.remove()}else{navigation.innerHTML=nav();navigation.dataset.mode=dockMode}navigation.dataset.page=dk;}renderSheet();applyTheme(effectiveTheme());updateLiveTimeline();if(ui.page==='schedule')requestAnimationFrame(updateLiveTimeline)}
-let sheetOpener=null;
-function renderSheet(){const host=document.getElementById('nova-sheet');if(!host)return;const old=host.querySelector('#editor');const same=host.dataset.editor===String(ui.sheet||'');const draft=same&&old&&String(ui.sheet).split('|')[0]==='task'?Object.fromEntries(new FormData(old)):null;const scroll=host.querySelector('.sheet')?.scrollTop||0;
- if(!ui.sheet&&!host.firstChild)return;
- if(ui.sheet&&!host.firstChild)sheetOpener=document.activeElement;
- const background=document.getElementById('nova-content');
- if(background)background.inert=!!ui.sheet;
- const desktop=document.getElementById('bm-desktop');if(desktop)desktop.inert=!!ui.sheet;
- if(!ui.sheet&&sheetOpener?.isConnected){sheetOpener.focus({preventScroll:true});sheetOpener=null}
-
- if(!ui.sheet)pureMenuSync();
- if(!ui.sheet&&host.firstChild&&host.dataset.editor&&!matchMedia('(prefers-reduced-motion:reduce)').matches){
-   host.dataset.editor='';const closing=host.firstChild;
-   closing.inert=true;closing.animate([{opacity:1},{opacity:0}],{duration:130}).finished.then(()=>{if(!ui.sheet&&host.firstChild===closing){closing.remove();document.documentElement.classList.remove('bm341-modal-open')}});return
- }
- host.innerHTML=sheet();host.dataset.editor=String(ui.sheet||'');document.documentElement.classList.toggle('bm341-modal-open',!!ui.sheet);if(draft){const form=host.querySelector('#editor');for(const [key,value] of Object.entries(draft)){const field=form?.elements.namedItem(key);if(field&&field.type!=='file')field.value=value}const panel=host.querySelector('.sheet');if(panel)panel.scrollTop=scroll}if(ui.sheet&&!same)host.querySelector('.sheet button')?.focus({preventScroll:true});syncEditorViewport()}
-function syncEditorViewport(){const v=window.visualViewport;const root=document.documentElement;const h=v&&v.scale===1?v.height:window.innerHeight;root.style.setProperty('--pure-vh',Math.round(h)+'px');root.style.setProperty('--pure-top',Math.round(v?.offsetTop||0)+'px');root.classList.toggle('pure-keyboard',!!v&&window.innerHeight-v.height>120&&!!document.activeElement?.matches('input,textarea,[contenteditable=true]')); root.style.setProperty('--bm341-vh',(v?.height||window.innerHeight)+'px');root.style.setProperty('--bm341-top',(v?.offsetTop||0)+'px')}
-window.visualViewport?.addEventListener('resize',syncEditorViewport);window.visualViewport?.addEventListener('scroll',syncEditorViewport);window.addEventListener('resize',syncEditorViewport);window.addEventListener('pageshow',syncEditorViewport);window.addEventListener('orientationchange',()=>requestAnimationFrame(syncEditorViewport));syncEditorViewport();
-function refreshHomeStatus(){const ny=document.getElementById('ny-days');if(ny)ny.textContent=holidayDays()+' дн.';if(ui.page!=='home'||ui.sheet)return;const root=document.getElementById('nova-content');if(!root)return;const w=root.querySelector('#nova-weather');if(w)w.textContent=weatherShort();const bw=root.querySelector('#bento-weather-text');if(bw&&bw.textContent!==ui.weather)bw.textContent=ui.weather;const a=activeLesson(),l=a.lesson,n=a.n;const label=root.querySelector('#nova-lesson-state');const newState=a.current?'Текущая пара':a.isBreak?'Перемена':a.next?'Следующая пара':'Свободное время';if(label&&(label.firstChild?.textContent!==newState||label.parentElement.dataset.lesson!==(l?l.start+l.sub:''))){renderPreservingPosition();return}const countdown=root.querySelector('#nova-lesson-countdown');if(l&&countdown){const delta=a.current?minutes(l.end)-n:minutes(l.start)-n;countdown.textContent=(delta>=60?Math.floor(delta/60)+' ч '+delta%60+' мин':delta+' мин')}const bar=root.querySelector('#nova-lesson-progress');if(bar&&a.isBreak&&a.prev&&a.next)bar.style.width=Math.max(0,Math.min(100,100*(n-minutes(a.prev.end))/Math.max(1,minutes(a.next.start)-minutes(a.prev.end))))+'%';if(bar&&l&&a.current)bar.style.width=Math.max(0,Math.min(100,100*(n-minutes(l.start))/(minutes(l.end)-minutes(l.start))))+'%'}
-
-const toast=message=>{document.querySelector('.toast')?.remove();let el=document.createElement('div');el.className='toast';el.textContent=message;document.body.append(el);setTimeout(()=>el.remove(),2300)};
-function refreshTaskResults(){
-  // Only replace the results: iOS native <select> must remain mounted or its picker can reopen.
-  if(ui.page!=='tasks')return;
-  const current=document.getElementById('task-results');
-  if(!current)return;
-  current.innerHTML=taskListHTML();
-}
-function renderPreservingPosition(){const focus=document.activeElement;const id=focus?.id;const y=pageScroller().scrollTop;render();if(id){const next=document.getElementById(id);if(next&&next!==document.activeElement)next.focus({preventScroll:true})}pageScroller().scrollTo({top:Math.min(y,Math.max(0,pageScroller().scrollHeight-pageScroller().clientHeight)),behavior:'instant'})}
-function renderAnchored(){const active=document.activeElement;const card=active?.closest('.subject');const name=card?.querySelector('.name')?.textContent;const before=card?.getBoundingClientRect().top;const y=pageScroller().scrollTop;render();if(name&&before!==undefined){const cards=[...document.querySelectorAll('.subject')];const after=cards.find(x=>x.querySelector('.name')?.textContent===name);if(after)pageScroller().scrollBy(0,after.getBoundingClientRect().top-before);else pageScroller().scrollTo(0,y)}else pageScroller().scrollTo(0,y)}
-function refreshScoreTotals(){if(ui.page!=='study'||ui.study!=='scores')return;const root=document.getElementById('nova-content');if(!root)return;const aggregate=root.querySelector('.metrics .metric strong');if(aggregate)aggregate.textContent=data.scores.reduce((n,x)=>n+(Number(x.value)||0),0);for(const card of root.querySelectorAll('.subject')){const name=card.querySelector('.name')?.textContent;const key=Object.keys(S).find(k=>S[k]===name);if(!key)continue;const pill=card.querySelector('.pill');const sc=data.scores.filter(x=>x.sub===key);if(pill)pill.textContent=sc.length?total(key)+' б.':'Нет баллов'}}
-function snapshot(){return {page:ui.page,study:ui.study,subject:ui.subject,subjectTab,y:pageScroller().scrollTop}}
-function rememberRoute(){scrollPositions[routeKey()]=pageScroller().scrollTop;backStack.push(snapshot());if(backStack.length>60)backStack.shift()}
-function pageScroller(){return matchMedia('(max-width:959px)').matches?document.getElementById('page-scroll'):document.scrollingElement}
-function showRoute(y){
- pureCloseMenu();render();
- pageScroller().scrollTo({top:y,behavior:'instant'});
- window.dispatchEvent(new Event('baumanka:navigation'));
-}
-function changePage(p,fromBack=false){if(p==='home'||p==='schedule'||p==='tasks')dockMode='today';if(p==='study')dockMode='study';
- const tab=p==='study'?'hub':ui.study;
- if(ui.page===p&&ui.study===tab&&!ui.sheet)return;
- if(!fromBack)rememberRoute();
- ui.page=p;ui.study=tab;ui.sheet=null;if(p==='settings')settingsCategory='';
- if(p==='tasks')taskView.tab='active';
- showRoute(scrollPositions[routeKey()]||0);
-}
-function goBack(){if(ui.page==='settings'&&settingsCategory){settingsCategory='';render();pageScroller().scrollTo(0,0);return}if(document.documentElement.classList.contains('pure-menu-open')){pureCloseMenu();return}if(ui.sheet){ui.sheet=null;renderSheet();return}if(ui.page==='subjectDetail'&&subjectTab!=='overview'){subjectTab='overview';render();pageScroller().scrollTo(0,0);return}const previous=backStack.pop();if(previous){if(previous.page==='home'||previous.page==='schedule'||previous.page==='tasks')dockMode='today';if(previous.page==='study')dockMode='study';scrollPositions[routeKey()]=pageScroller().scrollTop;Object.assign(ui,{page:previous.page,study:previous.study,subject:previous.subject});subjectTab=previous.subjectTab||'overview';showRoute(previous.y||0);if(ui.page==='subjectDetail')refreshSubjectBooks()}else if(ui.page!=='home')changePage('home',true)}
-function changeStudyTab(tab){dockMode='study';if(!['scores','exams','questions','prep','subjects','notes','focus'].includes(tab))return;if(ui.page==='study'&&ui.study===tab)return;rememberRoute();ui.page='study';ui.study=tab;ui.sheet=null;showRoute(scrollPositions[routeKey()]||0)}
-function workspaceAction(a){if(!a)return false;const [cmd,arg]=a.split(':');if(cmd==='wsmode'&&['day','week','session'].includes(arg)){scheduleView=arg;renderPreservingPosition();return true}if(cmd==='wsday'){scheduleView='day';action('date:'+arg);return true}if(cmd==='hubnext'){changePage('schedule');scheduleView='day';action('date:'+arg);return true}if(cmd==='hubmetric'&&/^[0-2]$/.test(arg)){subjectMetric=Number(arg);const card=document.querySelector('.hub-summary');if(card){const values=[total(ui.subject),data.tasks.filter(t=>t.sub===ui.subject&&!done(t)).length,data.tasks.filter(t=>t.sub===ui.subject&&done(t)).length];card.querySelector('.hub-number').textContent=values[subjectMetric];card.querySelector('small').textContent=['Набрано баллов','Активных заданий','Выполненных заданий'][subjectMetric];card.querySelector('.hub-segment').style.setProperty('--hub-index',subjectMetric);card.querySelectorAll('.hub-segment button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===subjectMetric)))}return true}if(cmd==='wstab'&&['overview','grades','tasks','controls','files','notes','teachers'].includes(arg)){subjectTab=arg;render();pageScroller().scrollTo(0,0);document.querySelector('.ws-subject-tabs .ws-active')?.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});return true}if(cmd==='wstask'){action('sheet:task');const f=document.querySelector('#editor [name=sub]');if(f)f.value=ui.subject;return true}if(cmd==='wsexam'){action('sheet:exam');const f=document.querySelector('#editor [name=subject]');if(f)f.value=S[ui.subject];return true}if(cmd==='wsquestion'){qFilter.sub=ui.subject;action('sheet:question');return true}if(cmd==='wsfolder'){const f=prompt('Название папки')?.trim();if(f&&f.length<=80&&!Object.hasOwn(Object.prototype,f)&&f!=='prototype'){const all=read('bm41_folders',{});all[ui.subject]??={};all[ui.subject][f]??=[];put('bm41_folders',all);renderPreservingPosition()}return true}return false}
-
-function smartDialog(title,html,handler){
- document.getElementById('bm52-dialog')?.remove();
- const d=document.createElement('dialog');d.id='bm52-dialog';d.className='smart-dialog';
- d.innerHTML=`<div class="smart-head"><h2>${e(title)}</h2><button type="button" data-smart-close aria-label="Закрыть">×</button></div>${html}`;
- document.body.append(d);d.addEventListener('close',()=>d.remove());d.querySelector('[data-smart-close]').onclick=()=>d.close();
- d.addEventListener('submit',ev=>{ev.preventDefault();handler?.(Object.fromEntries(new FormData(ev.target)),ev.target,d)});
- d.showModal();return d;
-}
-function smartOptions(k){return Object.entries(S).map(([id,n])=>`<option value="${e(id)}" ${id===k?'selected':''}>${e(n)}</option>`).join('')}
-function smartSave(r,d){const rules=read('bm52_rules',[]);put('bm52_rules',[...rules,{...r,id:Date.now().toString(36)+Math.random().toString(36).slice(2),created:new Date().toISOString()}]);d?.close();renderPreservingPosition();toast('Расписание обновлено')}
-function smartEdit(index,adding=false){
- const date=dateISO(ui.date),p=ui.week??parity(ui.date),arr=lessons(ui.date,p),l=adding?{}:arr[index];
- if(p!==parity(ui.date))return toast('Для редактирования выбери дату нужной учебной недели');
- if(!l)return toast('Нет пары для изменения');
- const d=smartDialog(adding?'Новая пара':'Изменение пары',`<form class="smart-form"><p class="sub">${e(date)} · ${p===0?'ЧС':'ЗН'}</p>${adding?'':`<label>Действие<select name="operation"><option value="edit">Изменить</option><option value="delete">Удалить</option><option value="move">Перенести на другую дату</option></select></label>`}<label>Предмет<select name="sub">${smartOptions(l.sub)}</select></label><div class="smart-pair"><label>Начало<input type="time" name="start" value="${e(l.start||'08:30')}" required></label><label>Конец<input type="time" name="end" value="${e(l.end||'10:00')}" required></label></div><label>Тип занятия<input name="kind" value="${e(l.kind||'Семинар')}"></label><label>Аудитория<input name="room" value="${e(l.room||'')}"></label><label>Преподаватель<input name="teacher" value="${e(l.teacher||'')}"></label><label>Действие распространяется на<select name="scope"><option value="once">Только выбранная дата</option><option value="same">Этот день недели · ${p===0?'ЧС':'ЗН'} · с выбранной даты</option><option value="both">Этот день недели · обе недели · с выбранной даты</option></select></label><label>Последний день действия (необязательно)<input type="date" name="until" min="${date}"></label><label>Новая дата (только перенос)<input type="date" name="destination"></label><button type="submit" class="btn primary">Сохранить</button></form>`,(v,form,dlg)=>{
- v.scope=v.scope||'once';const kind=adding?'add':v.operation;if(kind!=='delete'&&(!v.start||!v.end||minutes(v.end)<=minutes(v.start)))return toast('Конец пары должен быть позже начала');
- if(v.until&&v.until<date)return toast('Проверь конечную дату');
- const lesson={sub:v.sub,start:v.start,end:v.end,room:v.room,teacher:v.teacher,kind:v.kind,building:l.building||''};
- const rule={kind,from:date,to:v.scope==='once'?date:v.until||null,day:ui.date.getDay(),parity:v.scope==='both'?null:p,slot:l._slot,sub:l.sub,originalStart:l.start,matchBoth:v.scope==='both'&&!adding,lesson};
- if(kind==='move'){if(v.scope!=='once'||!v.destination||v.destination===date)return toast('Для переноса выбери другую дату и режим одной пары');rule.destination=v.destination;rule.destinationParity=parity(new Date(v.destination+'T12:00:00'));rule.parity=p;rule.to=date;}
- if(kind==='delete'&&!confirm('Удалить занятия в указанном диапазоне?'))return;
- smartSave(rule,dlg);
- });
- // Keep unrelated controls visible but disabled according to operation.
- const form=d.querySelector('form'),refresh=()=>{const op=form.elements.operation?.value||'add';form.elements.destination.disabled=op!=='move';form.elements.scope.disabled=op==='move';if(op==='move')form.elements.scope.value='once';form.elements.until.disabled=form.elements.scope.value==='once';};
- form.addEventListener('change',refresh);refresh();
-}
-function smartAction(a){
- if(a==='sheet:lesson'){smartEdit(0,true);return true}
- if(a==='sheet:change'){const rows=lessons(ui.date);if(!rows.length){toast('Нет пар');return true}const d=smartDialog('Выбери пару',`<div class="smart-list">${rows.map((l,i)=>`<button class="btn" type="button" data-smart-index="${i}">${e(l.start+' · '+(S[l.sub]||l.sub))}</button>`).join('')}</div>`);d.querySelectorAll('[data-smart-index]').forEach(b=>b.onclick=()=>{const i=Number(b.dataset.smartIndex);d.close();smartEdit(i)});return true}
- if(!a?.startsWith('smart:'))return false;const [,cmd,arg]=a.split(':');
- if(cmd==='edit'){smartEdit(Number(arg));return true}
- if(cmd==='holiday'||cmd==='finish'){
-  const date=dateISO(ui.page==='schedule'?ui.date:today()),finish=cmd==='finish';
-  smartDialog(finish?'Завершить занятия по дисциплине':'Неучебный период',`<form class="smart-form">${finish?`<label>Дисциплина<select name="sub">${smartOptions(arg)}</select></label>`:''}<label>С даты<input type="date" name="from" value="${date}" required></label>${finish?'':'<label>По дату<input type="date" name="to" value="'+date+'" required></label><label>Причина<input name="reason" placeholder="Подтверждённый праздник или выходной"></label>'}<p class="sub">${finish?'Все занятия с указанной даты будут скрыты. Оценки и прошедшие занятия сохраняются.':'Укажи только подтверждённые неучебные дни. Автоматического календаря вуза нет.'}</p><button class="btn primary" type="submit">Подтвердить</button></form>`,(v,f,d)=>{if(v.to&&v.to<v.from)return toast('Проверь даты');smartSave({kind:cmd,from:v.from,to:v.to||null,sub:v.sub,reason:v.reason},d)});return true
- }
- if(cmd==='history'){
-  const rules=read('bm52_rules',[]),names={add:'Добавление',edit:'Изменение',delete:'Удаление',move:'Перенос',finish:'Завершение занятий',holiday:'Неучебный период'};
-  const d=smartDialog('История расписания',`<p class="sub">Отмена правила может повлиять на последующие изменения. Старые ручные правки 5.1 сохраняются отдельно.</p><div class="smart-list">${rules.slice().reverse().map(r=>`<div class="ws-row"><span><strong>${e(names[r.kind]||r.kind)} · ${e(S[r.lesson?.sub||r.sub]||r.reason||'Расписание')}</strong><small>${e(r.from)}${r.to?' — '+e(r.to):' · без срока'}${r.destination?' → '+e(r.destination):''}</small></span><button class="btn" data-smart-undo="${e(r.id)}">Отменить</button></div>`).join('')||'<p>Новых изменений нет</p>'}</div><button class="btn" data-smart-reset>Восстановить исходное расписание</button>${read('bm52_schedule_reset_backup',null)?'<button class="btn" data-smart-recover>Отменить последний сброс</button>':''}`);
-  d.querySelectorAll('[data-smart-undo]').forEach(b=>b.onclick=()=>{if(!confirm('Отменить это изменение?'))return;put('bm52_rules',rules.filter(r=>r.id!==b.dataset.smartUndo));d.close();renderPreservingPosition();action('smart:history')});
-  const recover=d.querySelector('[data-smart-recover]');if(recover)recover.onclick=()=>{if(!confirm('Заменить текущие правки сохранёнными до сброса?'))return;const b=read('bm52_schedule_reset_backup',null);if(!b)return;put('bm52_rules',b.rules);data.changes=b.changes;customLessons=b.customLessons;persist();localStorage.removeItem('bm52_schedule_reset_backup');d.close();renderPreservingPosition()};d.querySelector('[data-smart-reset]').onclick=()=>{if(!confirm('Сбросить ВСЕ ручные правки расписания, включая старые? Оценки и задания не изменятся.'))return;const backup={rules,changes:data.changes,customLessons};put('bm52_schedule_reset_backup',backup);put('bm52_rules',[]);data.changes=[];customLessons=[];persist();d.close();renderPreservingPosition();toast('Исходное расписание восстановлено')};return true
- }
- if(cmd==='calculator'){
- const d=smartDialog('Калькулятор баллов',`<form class="smart-form"><label>Дисциплина<select name="sub">${smartOptions(arg)}</select></label><label>Уже набрано<input type="number" name="current" min="0" step="any" value="${total(arg||Object.keys(S)[0])}" required></label><label>Целевой балл (укажи по правилам предмета)<input type="number" name="target" min="0" step="any" required></label><label>Максимум оставшихся баллов (необязательно)<input type="number" name="remaining" min="0" step="any"></label><button class="btn primary" type="submit">Рассчитать</button><output class="smart-result"></output></form>`,(v,f)=>{const gap=Math.max(0,Number(v.target)-Number(v.current));f.querySelector('output').textContent=`Необходимо набрать: ${Number(gap.toFixed(2))} б.${v.remaining!==''&&gap>Number(v.remaining)?' · Цель недостижима при указанном остатке.':''}`});d.querySelector('[name=sub]').onchange=ev=>d.querySelector('[name=current]').value=total(ev.target.value);return true
- }
- if(cmd==='readiness'){
-  smartDialog('Готовность к сессии',`<p class="sub">Прогресс по базе экзаменационных вопросов, а не прогноз оценки.</p>${Object.entries(S).map(([k,n])=>{const qs=examQuestions.filter(q=>q.sub===k),count=qs.filter(q=>q.done).length;return `<div class="smart-progress"><strong>${e(n)}</strong><small>${qs.length?count+' из '+qs.length:'Нет вопросов'}</small>${qs.length?`<progress max="${qs.length}" value="${count}"></progress>`:''}</div>`}).join('')}`);return true
- }
- if(cmd==='tickets'){
-  const d=smartDialog('Тренажёр билетов',`<form class="smart-form"><label>Дисциплина<select name="sub">${smartOptions(arg)}</select></label><label>Вопросов в билете<input type="number" name="count" value="3" min="1" max="10" required></label><button class="btn primary">Случайный билет</button><div class="smart-ticket"></div></form>`,(v,f)=>{const pool=examQuestions.filter(q=>q.sub===v.sub).slice();const chosen=[];while(pool.length&&chosen.length<Number(v.count))chosen.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);f.querySelector('.smart-ticket').innerHTML=chosen.map((q,i)=>`<details><summary>${i+1}. ${e(q.text)}</summary><p>${e(q.answer||'Ответ ещё не добавлен')}</p></details>`).join('')||'<p>Добавь вопросы в базу предмета.</p>'});return true
- }
- if(cmd==='debts'){
-  const debts=data.tasks.filter(t=>!done(t)&&t.date&&t.date<dateISO(today()));const d=smartDialog('Учебные долги',`<p class="sub">Просроченные активные задания. Это не официальный список задолженностей МГТУ.</p>${debts.map(t=>`<div class="ws-row"><span><strong>${e(t.title)}</strong><small>${e(S[t.sub]||t.sub)} · ${e(t.date)}</small></span><button class="btn" data-smart-task="${e(t.id)}">Открыть</button></div>`).join('')||'<p>Просроченных заданий нет</p>'}`);d.querySelectorAll('[data-smart-task]').forEach(b=>b.onclick=()=>{d.close();action('taskedit:'+b.dataset.smartTask)});return true
- }
- if(cmd==='status'){
-  const status=read('bm52_status',{});const d=smartDialog('Статусы дисциплин',`<form class="smart-form">${Object.entries(S).filter(([k])=>!arg||arg===k).map(([k,n])=>`<label>${e(n)}<select name="${e(k)}">${['Изучается','Зачтена','Завершена','Экзамен сдан'].map(x=>`<option ${status[k]===x?'selected':''}>${x}</option>`).join('')}</select></label>`).join('')}<p class="sub">Статус отражает результат. Чтобы убрать будущие пары, отдельно используй «Завершить занятия».</p><button class="btn primary">Сохранить</button></form><button class="btn" data-smart-finish>Завершить занятия</button>`,(v,f,dlg)=>{put('bm52_status',{...status,...v});dlg.close();renderPreservingPosition();toast('Статусы сохранены')});d.querySelector('[data-smart-finish]').onclick=()=>{d.close();action('smart:finish'+(arg?':'+arg:''))};return true
- }
- if(cmd==='notices'){
-  smartDialog('Журнал уведомлений',`<p class="sub">Записи о напоминаниях, сформированных при открытом приложении.</p>${read('bm52_notices',[]).map(x=>`<div class="smart-progress"><strong>${e(x.title)}</strong><small>${e(x.body)} · ${e(new Date(x.at).toLocaleString('ru-RU'))}</small></div>`).join('')||'<p>Уведомлений пока нет</p>'}`);return true
- }
- return false;
-}
-
-function action(a){if(a==='passopen'){openPass();return}if(a?.startsWith('dock:')){dockRoute(a.slice(5));return}if(a?.startsWith('dockmode:')){dockMode=a.slice(9);put('bm61_mode',dockMode);closeFlowMenu();changePage(dockMode==='study'?'study':'home');return}if(a==='flowmenu'){const m=document.querySelector('.flow-mode-menu');if(m){m.hidden=!m.hidden;document.querySelector('.pure-menu-button')?.setAttribute('aria-expanded',String(!m.hidden))}return}if(a?.startsWith('flowsettings:')){settingsCategory=a.slice(13);render();pageScroller().scrollTo(0,0);return}if(a?.startsWith('flowweek:')){const [date,i]=a.slice(9).split(':');ui.date=new Date(date+'T12:00:00');render();flowLesson(Number(i));return}if(a?.startsWith('flowlesson:')){flowLesson(Number(a.slice(11)));return}if(a?.startsWith('flowedit:')){const [i,op]=a.slice(9).split(':');document.getElementById('bm52-dialog')?.remove();smartEdit(Number(i));const f=document.querySelector('#bm52-dialog form');if(f&&op){f.elements.operation.value=op;f.elements.operation.dispatchEvent(new Event('change',{bubbles:true}))}return}if(a==='dockexpand'){document.documentElement.classList.remove('nav-hidden');return}if(a==='dockquick'){const old=document.querySelector('.dock-quick');if(old){old.remove();return}const items=dockMode==='study'?[['Тренажёр билетов','smart:tickets'],['Дисциплины','study:subjects'],['Добавить вопрос','sheet:question']]:[['Добавить задание','sheet:task'],['Управление расписанием','page:schedule'],['Заметки','study:notes']];document.getElementById('nova-nav').insertAdjacentHTML('afterbegin','<div class="dock-quick">'+items.map(([label,act])=>btn(label,act)).join('')+'</div>');return}document.querySelector('.dock-quick')?.remove();if(a==='hororefresh'){const d=dateISO(today()),old=read('bm60_horo',{});put('bm60_horo',{date:d,offset:((old.date===d?old.offset:0)+1)%180});renderPreservingPosition();return}if(a==='cloudsettings'){cloudDialog();return}if(smartAction(a))return;if(a==='tasktools'){taskView.tools=!taskView.tools;const box=document.querySelector('.task-filters');box.hidden=!taskView.tools;document.querySelector('[data-action=tasktools]').setAttribute('aria-expanded',String(taskView.tools));if(taskView.tools)box.querySelector('input').focus();return}if(compactAction(a))return;if(workspaceAction(a))return;if(a==='bentoedit'){bentoEditMode=!bentoEditMode;if(bentoEditMode&&ui.page!=='home'){changePage('home')}else{renderPreservingPosition()}return}if(a==='bentoreset'){localStorage.removeItem(bentoLayoutKey);renderPreservingPosition();return}if(!a)return;let [cmd,...parts]=a.split(':'),arg=parts.join(':');if(cmd==='back')goBack();else if(cmd==='page')changePage(arg);else if(cmd==='profile')changePage('profile');else if(cmd==='study')changeStudyTab(arg);else if(cmd==='subjects')changeStudyTab('subjects');else if(cmd==='nachert')changePage('nachert');else if(cmd==='expand'){ui.expanded=ui.expanded===arg?null:arg;renderAnchored()}else if(cmd==='sheet'){tempTaskPhotos=null;ui.sheet=arg;renderSheet()}else if(cmd==='close'){tempTaskPhotos=null;ui.sheet=null;renderSheet()}else if(cmd==='subjectpage'){if(!S[arg])return;rememberRoute();ui.subject=arg;subjectTab='overview';subjectMetric=0;subjectBooks=[];changePage('subjectDetail',true);render();refreshSubjectBooks()}else if(cmd==='subjecttasks'){taskView.subject=arg;taskView.tab='active';changePage('tasks')}else if(cmd==='bookpick'){document.getElementById('subject-book-input')?.click()}else if(cmd==='bookopen'){openSubjectBook(arg)}else if(cmd==='bookdelete'){deleteSubjectBook(arg)}else if(cmd==='subject'){ui.sheet='subject|'+arg;renderSheet()}else if(cmd==='date'){const before=ui.date;ui.date=arg==='today'?today():/^-?\d+$/.test(arg)?add(ui.date,Number(arg)):new Date(arg+'T12:00:00');if(arg==='today'||(ui.week!==null&&dateISO(add(before,-((before.getDay()+6)%7)))!==dateISO(add(ui.date,-((ui.date.getDay()+6)%7)))))ui.week=null;render()}else if(cmd==='week'){ui.week=(ui.week??parity(ui.date))===0?1:0;render()}else if(cmd==='month'){ui.calendar=new Date(ui.calendar.getFullYear(),ui.calendar.getMonth()+Number(arg),1);render()}else if(cmd==='select'){ui.selected=new Date(arg+'T12:00:00');render()}else if(cmd==='tasktab'){taskView.tab=arg;renderPreservingPosition()}else if(cmd==='notedelete'){if(confirm('Удалить заметку?')){notes=notes.filter(n=>String(n.id)!==arg);put('baumanka_notes_v19',notes);renderPreservingPosition()}}else if(cmd==='focusstart'){focusUntil=Date.now()+(focusLeft||focus.duration*60)*1000;focusRunning=true;renderPreservingPosition()}else if(cmd==='focuspause'){focusLeft=Math.max(0,Math.ceil((focusUntil-Date.now())/1000));focusRunning=false;renderPreservingPosition()}else if(cmd==='focusreset'){focusRunning=false;focusLeft=0;renderPreservingPosition()}else if(cmd==='tasktoggle'){let t=data.tasks.find(x=>String(x.id)===arg);if(t){t.status=done(t)?'В процессе':'Готово';persist();if(ui.page==='tasks'&&!ui.sheet){refreshTaskResults();document.querySelector('.v2-segments .count').textContent=data.tasks.filter(x=>!done(x)).length}else{ui.sheet=null;renderPreservingPosition()}toast('Статус сохранён')}}else if(cmd==='taskedit'){tempTaskPhotos=null;ui.sheet='task|'+arg;renderSheet()}else if(cmd==='examedit'){ui.sheet='exam|'+arg;renderSheet()}else if(cmd==='taskdelete'){if(confirm('Удалить задание?')){previousTask=data.tasks.find(x=>String(x.id)===arg);data.tasks=data.tasks.filter(x=>String(x.id)!==arg);persist();ui.sheet=null;render();showUndo()}}else if(cmd==='examdelete'){if(confirm('Удалить экзамен?')){data.exams=data.exams.filter(x=>String(x.id)!==arg);persist();ui.sheet=null;render()}}else if(cmd==='scoreadd'){let [k,module]=arg.split(':');data.scores.push({id:Math.max(0,...data.scores.map(s=>Number(s.id)||0))+1,sub:k,name:'Модуль '+module,value:0});persist();renderAnchored();toast('Модуль добавлен')}else if(cmd==='scoredelete'){if(confirm('Удалить результат?')){data.scores=data.scores.filter(s=>String(s.id)!==arg);persist();renderAnchored()}}else if(cmd==='prepadd'){let input=document.getElementById('prep-'+arg),v=input?.value.trim();if(v){(data.prep[arg]??=[]).push({title:v,done:false});persist();renderPreservingPosition()}}else if(cmd==='prepdelete'){let i=arg.lastIndexOf(':'),id=arg.slice(0,i),index=Number(arg.slice(i+1));data.prep[id]?.splice(index,1);persist();render()}else if(cmd==='lessondelete'){const i=Number(arg);if(Number.isInteger(i)&&i>=0&&i<customLessons.length&&confirm('Удалить добавленную пару?')){customLessons.splice(i,1);persist();render()}}else if(cmd==='removechange'){data.changes.splice(Number(arg),1);persist();render()}else if(cmd==='hamster'){fun.taps++;localStorage.setItem('baumanka_fun_hamster_taps',String(fun.taps));let el=document.getElementById('hamster-score');if(el)el.textContent=fun.taps.toLocaleString('ru-RU');let h=document.getElementById('hamster-button');if(h){h.classList.remove('bop');void h.offsetWidth;h.classList.add('bop')} }else if(cmd==='hamsterskin'){const skin=hamsterSkins.find(s=>s.id===arg);if(!skin)return;localStorage.setItem(hamsterSkinKey,arg);renderPreservingPosition();toast('Скин «'+skin.name+'» выбран')}else if(cmd==='hamsterreset'){if(confirm('Сбросить счётчик хомяка?')){fun.taps=0;localStorage.setItem('baumanka_fun_hamster_taps','0');render()}}else if(cmd==='zodiac'){fun.sign=arg;localStorage.setItem('baumanka_fun_sign',arg);render()}else if(cmd==='theme')setTheme(arg);else if(cmd==='autoseason')toggleAutoSeason();else if(cmd==='quicktheme'){const cur=effectiveTheme();if(isAutoSeason()){toggleAutoSeason()}else{setTheme(['light','sand'].includes(cur)?'dark':'light')}}else if(cmd==='wallpaper')document.getElementById('wallpaper-file')?.click();else if(cmd==='wallpaperclear'){saveCustomTheme({...readCustomTheme(),wallpaper:''});toast('Фон удалён')}else if(cmd==='avatar')document.getElementById('avatar-file')?.click();else if(cmd==='avatarclear'){data.avatar=null;persist();render()}else if(cmd==='backup')backup();else if(cmd==='restore')document.getElementById('backup-file')?.click();
-else if(cmd==='exammode')toggleExamMode();
-else if(cmd==='togglenewyear'){put('bm513_newyear',!holidayEnabled());renderPreservingPosition()}
-else if(cmd==='togglesnow'){put('baumanka_snow_v331',!snowEnabled());renderPreservingPosition()}
-else if(cmd==='togglenotify')toggleNotify();
-else if(cmd==='widgettoggle')toggleWidgetHidden(arg);
-else if(cmd==='calfilter'){calFilter=arg;renderPreservingPosition()}
-else if(cmd==='ctrlmonth'){controlsCal=new Date(controlsCal.getFullYear(),controlsCal.getMonth()+Number(arg),1);render()}
-else if(cmd==='ctrlselect'){controlsSelected=new Date(arg+'T12:00:00');render()}
-else if(cmd==='qtoggle'){const q=examQuestions.find(x=>String(x.id)===arg);if(q){q.done=!q.done;put('baumanka_exam_questions_v33',examQuestions);renderPreservingPosition()}}
-else if(cmd==='qedit'){ui.sheet='question|'+arg;renderSheet()}
-else if(cmd==='qdelete'){if(confirm('Удалить вопрос?')){examQuestions=examQuestions.filter(x=>String(x.id)!==arg);put('baumanka_exam_questions_v33',examQuestions);ui.sheet=null;render()}}
-else if(cmd==='taskphotopick'){document.getElementById('task-photo-input')?.click()}
-else if(cmd==='taskphotodel'){const idx=Number(arg);if(tempTaskPhotos===null){const [,tid]=String(ui.sheet||'').split('|');const t=data.tasks.find(x=>String(x.id)===tid);tempTaskPhotos=[...(t?.photos||[])]}tempTaskPhotos.splice(idx,1);updatePhotoThumbs()}
-else if(cmd==='photoview'){ui.sheet='photoview|'+arg;renderSheet()}
-else if(cmd==='quicktask'){tempTaskPhotos=[];ui.sheet='task';renderSheet();setTimeout(()=>{const sel=document.querySelector('#editor select[name="sub"]');if(sel)sel.value=arg},30)}
-else if(cmd==='quickq'){qFilter.sub=arg;changeStudyTab('questions')}
-}
-function submitEditor(form){if(form.dataset.attaching)return;let v=Object.fromEntries(new FormData(form).entries()),[kind,id]=ui.sheet.split('|');if(kind==='task'){if(!v.title?.trim())return toast('Введи название');let t=data.tasks.find(x=>String(x.id)===id);if(!t){t={id:Math.max(0,...data.tasks.map(x=>Number(x.id)||0))+1};data.tasks.push(t)}Object.assign(t,{sub:v.sub,title:v.title.trim(),date:v.date,status:v.status,note:v.note,photos:tempTaskPhotos!==null?tempTaskPhotos:(t.photos||[])});tempTaskPhotos=null}else if(kind==='exam'){if(!v.subject?.trim())return toast('Введи предмет');let x=data.exams.find(x=>String(x.id)===id);if(!x){x={id:'exam_'+Date.now()};data.exams.push(x)}Object.assign(x,{subject:v.subject.trim(),type:v.type,date:v.date,time:v.time,room:v.room,status:v.status})}else if(kind==='lesson'){if(!v.start||!v.end||minutes(v.end)<=minutes(v.start))return toast('Проверь время пары');customLessons.push({id:Date.now()+Math.random(),day:ui.date.getDay(),parity:ui.week??parity(ui.date),sub:v.sub,start:v.start,end:v.end,room:v.room||'',teacher:v.teacher||'',kind:v.kind||'Занятие'});}else if(kind==='change'){data.changes=data.changes.filter(c=>!(c.date===dateISO(ui.date)&&Number(c.index)===Number(v.index)));data.changes.push({date:dateISO(ui.date),index:Number(v.index),mode:v.mode,start:v.start,end:v.end,room:v.room})}else if(kind==='question'){if(!v.text?.trim())return toast('Введи текст вопроса');let q=examQuestions.find(x=>String(x.id)===id);if(!q){q={id:'q_'+Date.now()+'_'+Math.random().toString(36).slice(2,6),done:false};examQuestions.push(q)}Object.assign(q,{sub:v.sub,text:v.text.trim(),answer:(v.answer||'').trim()});put('baumanka_exam_questions_v33',examQuestions)}else if(kind==='name')data.name=v.name.trim().slice(0,70)||'Александр';persist();ui.sheet=null;render();toast('Сохранено')}
-function readCustomTheme(){try{const x=JSON.parse(localStorage.getItem('nova_custom_theme_v18')||'{}');return {accent:/^#[0-9a-f]{6}$/i.test(x.accent)?x.accent:'#74d7cf',opacity:Number.isFinite(+x.opacity)?Math.max(65,Math.min(100,+x.opacity)):88,wallpaper:typeof x.wallpaper==='string'&&x.wallpaper.startsWith('data:image/')?x.wallpaper:''}}catch{return {accent:'#74d7cf',opacity:88,wallpaper:''}}}
-const autoSeasonKey='baumanka_auto_season_v32';
-const seasonLabels={winter:'Зима',spring:'Весна',summer:'Лето',autumn:'Осень'};
-function getSeasonTheme(d=today()){const m=d.getMonth();if(m===11||m<=1)return 'winter';if(m<=4)return 'spring';if(m<=7)return 'summer';return 'autumn'}
-function isAutoSeason(){return localStorage.getItem(autoSeasonKey)==='1'}
-function effectiveTheme(){return isAutoSeason()?getSeasonTheme():(localStorage.getItem('nova_theme')||'dark')}
-function toggleAutoSeason(){const next=!isAutoSeason();localStorage.setItem(autoSeasonKey,next?'1':'0');applyTheme(effectiveTheme());render();toast(next?`Авто-сезон включён · ${seasonLabels[getSeasonTheme()]}`:'Авто-сезон отключён')}
-function applyTheme(t){const root=document.documentElement;const name=['dark','light','alt','custom','system','ocean','rose','forest','sand','ember','mono','gta6','winter','spring','summer','autumn'].includes(t)?t:'dark';root.dataset.theme=name==='system'?(matchMedia('(prefers-color-scheme:light)').matches?'light':'dark'):name;root.dataset.backdrop=String(read('bm_theme_background',true));const c=readCustomTheme();root.style.setProperty('--custom-accent',c.accent);root.style.setProperty('--custom-opacity',String(c.opacity)+'%');root.style.setProperty('--custom-wallpaper',c.wallpaper?'url("'+c.wallpaper+'")':'none');document.querySelector('meta[name="theme-color"]').content=({light:'#ffffff',alt:'#1a1027',custom:'#102c32',ocean:'#091b30',rose:'#271321',forest:'#0b2119',sand:'#f4eddf',ember:'#281510',mono:'#111111',gta6:'#271b46',winter:'#081320',spring:'#0a1916',summer:'#0a1724',autumn:'#19110d',dark:'#000000'})[root.dataset.theme]||'#090d14'}
-function saveCustomTheme(v){try{localStorage.setItem('nova_custom_theme_v18',JSON.stringify(v));applyTheme(effectiveTheme());updateLiveTimeline();if(ui.page==='schedule')requestAnimationFrame(updateLiveTimeline)}catch{toast('Не хватает места для фона. Выбери изображение поменьше')}}
-function setTheme(t,keepAuto=false){const wasAuto=isAutoSeason();if(!keepAuto&&wasAuto)localStorage.setItem(autoSeasonKey,'0');localStorage.setItem('nova_theme',t);applyTheme(effectiveTheme());render();if(!keepAuto&&wasAuto)toast('Авто-сезон отключён')}
-function backup(){let storage={};for(let k of [...keys,...uiBackupKeys]){let v=localStorage.getItem(k);if(v!==null)storage[k]=v}let blob=new Blob([JSON.stringify({format:'moya-baumanka-backup',version:1,created:new Date().toISOString(),storage},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='moya-baumanka-backup-'+dateISO(today())+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000)}
-async function restore(file){if(!file||file.size>8e6)return toast('Файл слишком большой');try{let o=JSON.parse(await file.text());if(o.format!=='moya-baumanka-backup'||o.version!==1||!o.storage||typeof o.storage!=='object')throw Error('Неверный формат');for(let [k,v] of Object.entries(o.storage)){if(![...keys,...uiBackupKeys].includes(k)||typeof v!=='string')throw Error('Недопустимое поле');if(!['bauman_exam_draw_migrated','baumanka_fun_hamster_taps','baumanka_fun_sign','nova_theme','baumanka_hamster_skin_v181','baumanka_auto_season_v32','baumanka_exam_mode_v33','baumanka_notify_v33'].includes(k))JSON.parse(v)}if(!confirm('Заменить текущие данные резервной копией?'))return;const restoreKeys=[...keys,...uiBackupKeys.filter(k=>Object.hasOwn(o.storage,k))];let old=Object.fromEntries(restoreKeys.map(k=>[k,localStorage.getItem(k)]));try{restoreKeys.forEach(k=>{if(Object.hasOwn(o.storage,k))localStorage.setItem(k,o.storage[k]);else localStorage.removeItem(k)})}catch(err){restoreKeys.forEach(k=>{if(old[k]===null)localStorage.removeItem(k);else localStorage.setItem(k,old[k])});throw err}location.reload()}catch(err){toast('Не удалось восстановить копию: '+err.message)}}
-function weatherShort(){return ui.weather.match(/^-?\d+°/)?.[0]||'—'}
-async function weather(){const cacheKey='baumanka_weather_cache_v177';try{const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),9000);let response;try{response=await fetch('https://api.open-meteo.com/v1/forecast?latitude=55.7558&longitude=37.6173&current=temperature_2m,weather_code&timezone=Europe%2FMoscow',{cache:'no-store',signal:ctrl.signal})}finally{clearTimeout(timer)}if(!response.ok)throw Error('Weather HTTP '+response.status);const j=await response.json();if(!Number.isFinite(j?.current?.temperature_2m))throw Error('Invalid weather');ui.weather=Math.round(j.current.temperature_2m)+'° · Москва';ui.weatherCode=j.current.weather_code;try{localStorage.setItem(cacheKey,JSON.stringify({label:ui.weather,code:ui.weatherCode,at:Date.now()}))}catch{}}
-catch(err){let cached=null;try{cached=JSON.parse(localStorage.getItem(cacheKey)||'null')}catch{}ui.weather=cached?.label?(cached.label+' · ранее'):'Погода недоступна'}
-const chip=document.getElementById('nova-weather');if(chip){chip.textContent=weatherShort();chip.parentElement.title=ui.weather};const bchip=document.getElementById('bento-weather-text');if(bchip&&bchip.textContent!==ui.weather)bchip.textContent=ui.weather}
-
-document.addEventListener('click',ev=>{let b=ev.target instanceof Element?ev.target.closest('[data-action]'):null;if(!b)return;if(b.classList.contains('sheet-backdrop')&&ev.target!==b)return;action(b.dataset.action)});
-document.addEventListener('submit',ev=>{if(ev.target.id==='ws-folder-form'){ev.preventDefault();const v=Object.fromEntries(new FormData(ev.target));const all=read('bm41_folders',{});const arr=all[ui.subject]?.[v.folder];if(Array.isArray(arr)&&!arr.includes(v.file)){arr.push(v.file);put('bm41_folders',all);renderPreservingPosition()}return;}if(ev.target.id==='editor'){ev.preventDefault();submitEditor(ev.target)}if(ev.target.id==='note-editor'){ev.preventDefault();const v=Object.fromEntries(new FormData(ev.target).entries());if(!v.title?.trim()||!v.body?.trim())return;notes.push({id:String(Date.now())+'_'+Math.random().toString(36).slice(2,7),sub:v.sub,title:v.title.trim().slice(0,100),body:v.body.trim().slice(0,15000),date:new Date().toLocaleDateString('ru-RU')});put('baumanka_notes_v19',notes);renderPreservingPosition();toast('Заметка сохранена')}});
-document.addEventListener('input',ev=>{if(ev.target.id==='task-search'){taskView.query=ev.target.value;refreshTaskResults()}if(ev.target?.id==='q-search'){qFilter.search=ev.target.value;renderPreservingPosition()}});
-document.addEventListener('change',ev=>{let t=ev.target;
-if(t.id==='q-subject'){qFilter.sub=t.value;renderPreservingPosition()}
-if(t.dataset.subcolor){subjectColors[t.dataset.subcolor]=t.value;put('baumanka_subject_colors_v33',subjectColors);renderPreservingPosition();toast('Цвет предмета обновлён')}
-if(t.id==='task-photo-input')attachTaskPhotos(t);
-if(t.id==='subject-book-input'){addSubjectBooks(Array.from(t.files||[]));t.value=''}if(t.id==='task-subject'){taskView.subject=t.value;refreshTaskResults()}if(t.id==='task-sort'){taskView.sort=t.value;refreshTaskResults()}if(t.id==='focus-duration'){focus.duration=Number(t.value);focusLeft=0;put('baumanka_focus_v19',focus);renderPreservingPosition()}if(t.dataset.score){let x=data.scores.find(s=>String(s.id)===t.dataset.score);if(x){x.value=Math.max(0,Number(t.value)||0);persist();refreshScoreTotals();toast('Баллы сохранены')}}if(t.dataset.pe){data.pe[t.dataset.pe]=Math.max(0,Number(t.value)||0);persist();toast('Сохранено')}if(t.dataset.prep){let i=t.dataset.prep.lastIndexOf(':'),id=t.dataset.prep.slice(0,i),n=Number(t.dataset.prep.slice(i+1));if(data.prep[id]?.[n]){data.prep[id][n].done=t.checked;persist();const pill=t.closest('.panel')?.querySelector('.pill');const arr=data.prep[id]||[];if(pill)pill.textContent=arr.filter(x=>x.done).length+'/'+arr.length}}if(t.id==='zodiac-select'){fun.sign=t.value;localStorage.setItem('baumanka_fun_sign',fun.sign);render()}if(t.id==='custom-accent'||t.id==='custom-opacity'){const c=readCustomTheme();if(t.id==='custom-accent'&&/^#[0-9a-f]{6}$/i.test(t.value))c.accent=t.value;if(t.id==='custom-opacity')c.opacity=Number(t.value);saveCustomTheme(c)}if(t.id==='wallpaper-file'){const f=t.files?.[0];if(f){if(!f.type.startsWith('image/')||f.size>8e6)return toast('Выбери картинку до 8 МБ');const img=new Image(),url=URL.createObjectURL(f);img.onload=()=>{const canvas=document.createElement('canvas'),max=1200,scale=Math.min(1,max/Math.max(img.width,img.height));canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);URL.revokeObjectURL(url);saveCustomTheme({...readCustomTheme(),wallpaper:canvas.toDataURL('image/jpeg',.72)});toast('Фон сохранён')};img.onerror=()=>{URL.revokeObjectURL(url);toast('Не удалось открыть изображение')};img.src=url}}if(t.id==='backup-file')restore(t.files?.[0]);if(t.id==='avatar-file'){let file=t.files?.[0];if(!file?.type.startsWith('image/'))return;if(file.size>15e6)return toast('Файл слишком большой');let reader=new FileReader();reader.onload=()=>{let img=new Image();img.onload=()=>{let c=document.createElement('canvas');c.width=c.height=320;let x=c.getContext('2d'),side=Math.min(img.width,img.height);x.drawImage(img,(img.width-side)/2,(img.height-side)/2,side,side,0,0,320,320);data.avatar=c.toDataURL('image/jpeg',.8);try{persist();render();toast('Фото обновлено')}catch{toast('Не удалось сохранить фото')}};img.src=reader.result};reader.readAsDataURL(file)}});
-document.addEventListener('keydown',ev=>{if(ev.key==='Tab'&&ui.sheet){const fields=[...document.querySelectorAll('.sheet :is(button,input,textarea,select)')].filter(el=>!el.disabled&&el.getClientRects().length);if(fields.length&&((ev.shiftKey&&document.activeElement===fields[0])||(!ev.shiftKey&&document.activeElement===fields.at(-1)))){ev.preventDefault();(ev.shiftKey?fields.at(-1):fields[0]).focus()}}if(ev.key==='Escape'&&ui.sheet){ui.sheet=null;renderSheet()}if(ev.key==='Enter'&&ev.target.matches?.('[role=button][data-action]'))action(ev.target.dataset.action)});
-window.addEventListener('popstate',()=>{if(ui.sheet){ui.sheet=null;renderSheet()}else goBack()});
-
-function compactSettings(){const p=compactPrefs();return `<section class="panel bm34-settings"><h3>Компактность и интерфейс</h3><label>Органический виджет на главной <input type="checkbox" id="bm51-drop" ${read('bm51_drop',false)?'checked':''}></label><div class="bm34-segments">${[['compact','Компактно'],['normal','Обычно'],['large','Просторно']].map(([k,v])=>`<button aria-pressed="${p.density===k}" data-action="density:${k}">${v}</button>`).join('')}</div><label>Скрывать пустые виджеты <input type="checkbox" id="bm34-empty" ${p.empty?'checked':''}></label><label>Плотность снега <input type="range" id="bm34-snow" min="0.5" max="2" step="0.5" value="${read('bm34_snow_density',1)}"></label><button class="btn" data-action="bentoedit">Настроить сетку виджетов</button></section>`}
-function compactAction(a){const [cmd,arg]=String(a||'').split(':');if(cmd==='puremenu'){pureSetMenu(!document.documentElement.classList.contains('pure-menu-open'));return true}if(cmd==='themebackground'){const on=!read('bm_theme_background',true);put('bm_theme_background',on);document.documentElement.dataset.backdrop=String(on);const b=document.querySelector('[data-action=themebackground]');b.classList.toggle('is-on',on);b.setAttribute('aria-checked',String(on));return true}if(cmd==='density'){put('bm34_ui',{...compactPrefs(),density:arg});renderPreservingPosition();return true}if(cmd==='pin'){ui.sheet=null;const t=data.tasks.find(x=>String(x.id)===arg);if(t){t.pinned=!t.pinned;persist();renderPreservingPosition()}return true}if(cmd==='undo34'){if(previousTask&&!data.tasks.some(t=>t.id===previousTask.id)){data.tasks.push(previousTask);persist();previousTask=null;renderPreservingPosition()}document.getElementById('bm34-undo')?.remove();return true}if(cmd==='sidebar34'){const v=!read('bm34_sidebar',false);put('bm34_sidebar',v);document.documentElement.classList.toggle('bm34-sidebar',v);const bar=document.querySelector('.bm34-tools');bar.innerHTML=sidebarToggle();bar.firstElementChild.focus({preventScroll:true});pureMenuSync();return true}return false}
-function showUndo(){document.getElementById('bm34-undo')?.remove();const el=document.createElement('div');el.id='bm34-undo';el.innerHTML='Задание удалено <button data-action="undo34">Отменить</button>';document.body.append(el);setTimeout(()=>el.remove(),8000)}
-function sidebarToggle(){const hidden=read('bm34_sidebar',false);return `<button data-action="sidebar34" class="bm34-desktop-toggle" aria-controls="bm-desktop" aria-expanded="${!hidden}">☰ &nbsp;${hidden?'Показать меню':'Скрыть меню'}</button>`}
-function compactDecorate(main){document.documentElement.classList.toggle('bm34-sidebar',read('bm34_sidebar',false));const bar=document.createElement('div');bar.className='bm34-tools';bar.innerHTML=sidebarToggle();main.prepend(bar);const mobile=document.createElement('div');mobile.className='pure-mobile-tools';mobile.innerHTML='<button class="pure-menu-button" data-action="puremenu" aria-label="Открыть меню" aria-expanded="false" aria-controls="bm-desktop">'+'<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 16h10"/></svg>'+'</button>';const mast=main.querySelector('.mast-brand');if(mast)mast.prepend(mobile);else main.prepend(mobile);if(bentoEditMode&&ui.page==='home'){main.querySelector('.native-mast')?.insertAdjacentHTML('beforeend','<button class="btn" data-action="bentoedit">Готово</button>')}const collapsed=read('bm34_collapsed',[]),sizes=read('bm34_sizes',{});main.querySelectorAll('[data-bento-widget]').forEach(w=>{const id=w.dataset.bentoWidget;if(!bentoEditMode&&compactPrefs().empty&&((id==='tasks'&&!data.tasks.some(t=>!done(t)))||(id==='schedule'&&!lessons(today()).length)))w.hidden=true;if(bentoEditMode){const b=document.createElement('button');b.textContent=sizes[id]==='wide'?'½':'↔';b.onclick=()=>{put('bm34_sizes',{...sizes,[id]:sizes[id]==='wide'?'auto':'wide'});renderPreservingPosition()};w.querySelector('.bento-drag-handle')?.append(b)}else{w.classList.toggle('bm34-wide',sizes[id]==='wide');w.classList.toggle('bm34-collapsed',collapsed.includes(id));const h=w.querySelector('.native-card-head,.native-live-title');if(h){const b=document.createElement('button');b.className='bm34-fold';b.textContent=collapsed.includes(id)?'+':'−';b.setAttribute('aria-label','Свернуть или раскрыть');b.onclick=()=>{put('bm34_collapsed',collapsed.includes(id)?collapsed.filter(x=>x!==id):[...collapsed,id]);renderPreservingPosition()};h.append(b)}}})}
-function openCompactSearch(){if(document.getElementById('bm34-search'))return;const d=document.createElement('dialog');d.id='bm34-search';d.innerHTML='<form method="dialog"><button aria-label="Закрыть">×</button></form><input type="search" placeholder="Предмет, задание, вопрос…" aria-label="Поиск"><div class="bm34-results"></div>';document.body.append(d);const input=d.querySelector('input'),out=d.querySelector('.bm34-results');const entries=[...Object.entries(S).map(([k,v])=>[v,'subjectpage:'+k]),...data.tasks.map(t=>[t.title,'taskedit:'+t.id]),...data.exams.map(t=>[t.subject,'examedit:'+t.id]),...examQuestions.map(q=>[q.title||q.question||q.text||'Вопрос','qedit:'+q.id]),['Расписание','page:schedule'],['Контрольные','page:controls'],['Физкультура','page:pe'],['Настройки','page:profile']];const update=()=>{const q=input.value.toLowerCase().trim();out.replaceChildren(...entries.filter(([v])=>String(v).toLowerCase().includes(q)).slice(0,40).map(([v,a])=>{const b=document.createElement('button');b.textContent=v;b.onclick=()=>{d.close();action(a)};return b}))};input.oninput=update;d.onclose=()=>d.remove();update();d.showModal();input.focus()}
-document.addEventListener('click',ev=>{if(ev.target.closest?.('#bm34-search-open'))openCompactSearch()});
-document.addEventListener('change',ev=>{if(ev.target.id==='bm51-drop'){put('bm51_drop',ev.target.checked);document.documentElement.dataset.drop=String(ev.target.checked)}if(ev.target.id==='bm34-empty'){put('bm34_ui',{...compactPrefs(),empty:ev.target.checked});renderPreservingPosition()}if(ev.target.id==='bm34-snow'){put('bm34_snow_density',Number(ev.target.value));document.getElementById('bm-snow')?.remove();syncSnow()}});
-document.addEventListener('keydown',ev=>{if(!ui.sheet&&(ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==='k'){ev.preventDefault();openCompactSearch()}if(!ui.sheet&&ev.altKey&&/^[1-5]$/.test(ev.key)&&!ev.target.matches?.('input,textarea,select')){ev.preventDefault();changePage(['home','schedule','tasks','study','profile'][Number(ev.key)-1])}});
-(function initContentSwipe(){
- let gesture=null;
- const main=()=>document.getElementById('nova-content');
- const clear=()=>{if(gesture?.edge){main().style.removeProperty('transform');main().classList.remove('edge-tracking')}gesture=null};
- document.addEventListener('touchstart',ev=>{
-   clear();
-   if(ev.touches.length!==1||ui.sheet||bentoEditMode||ev.target.closest('input,textarea,select,dialog,#nova-nav,.ws-subject-tabs,.ws-week-grid,.ws-segments,.ws-manage,.bento-drag-handle'))return;
-   const t=ev.touches[0];
-   gesture={x:t.clientX,y:t.clientY,edge:t.clientX<20&&backStack.length>0&&(!['home','tasks','schedule','profile','study'].includes(ui.page)||(ui.page==='study'&&ui.study!=='hub')),task:ev.target.closest('.v2-task-row')?.dataset.lpId,schedule:ev.target.closest('.ws-calendar')?7:scheduleView==='day'&&ev.target.closest('.v2-schedule')?1:0};
- },{passive:true});
- document.addEventListener('touchmove',ev=>{
-   if(gesture?.schedule&&!gesture.edge){const t=ev.touches[0],dx=t.clientX-gesture.x,dy=t.clientY-gesture.y;if(Math.abs(dx)>12&&Math.abs(dx)>Math.abs(dy)*1.5&&ev.cancelable)ev.preventDefault();return}if(!gesture?.edge)return;
-   const t=ev.touches[0],dx=t.clientX-gesture.x,dy=t.clientY-gesture.y;
-   if(Math.abs(dy)>Math.max(10,dx)){clear();return}
-   if(dx>5){if(ev.cancelable)ev.preventDefault();main().classList.add('edge-tracking');main().style.transform='translate3d('+Math.min(dx*.8,innerWidth*.72)+'px,0,0)'}
- },{passive:false});
- document.addEventListener('touchcancel',clear,{passive:true});
- document.addEventListener('touchend',ev=>{
-   const g=gesture;if(!g)return;
-   const t=ev.changedTouches[0],dx=t.clientX-g.x,dy=t.clientY-g.y;
-   clear();if(ui.sheet||Math.abs(dx)<62||Math.abs(dx)<Math.abs(dy)*1.5)return;
-   if(g.edge){if(dx>0)goBack();return}
-   if(g.task)action((dx>0?'tasktoggle:':'taskedit:')+g.task);
-   else if(g.schedule){ui.week=null;action('date:'+(dx>0?-g.schedule:g.schedule));const el=document.querySelector(g.schedule===7?'.ws-calendar':'.v2-timeline');if(el&&!matchMedia('(prefers-reduced-motion:reduce)').matches)el.animate([{opacity:.55,transform:`translateX(${dx>0?-18:18}px)`},{opacity:1,transform:'none'}],{duration:240,easing:'ease-out'})}
- },{passive:true});
-})();
-if(!localStorage.getItem('baumanka_native24_theme_initialized')){if(!localStorage.getItem('nova_theme'))localStorage.setItem('nova_theme','dark');localStorage.setItem('baumanka_native24_theme_initialized','1')}applyTheme(effectiveTheme());render();initSmartNav();weather();setInterval(()=>{if(!document.hidden)refreshHomeStatus()},60000);setInterval(focusTick,1000);let horoscopeDate=dateISO(today());function checkHoroscopeDate(){const d=dateISO(today());if(d!==horoscopeDate){horoscopeDate=d;if(ui.page==='horoscope'&&!ui.sheet)renderPreservingPosition()}}setInterval(checkHoroscopeDate,1000);document.addEventListener('visibilitychange',checkHoroscopeDate);setInterval(()=>{if(!document.hidden&&ui.page==='schedule')updateLiveTimeline()},1000);window.addEventListener('resize',updateLiveTimeline);setInterval(()=>{if(!document.hidden)weather()},20*60*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshHomeStatus();updateLiveTimeline();weather()}});
-if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
-
-
-// v18: smart mobile tab bar. Ignore micro-scroll, keyboard resizing and desktop sidebar.
-function navDecision(state,y,max,blocked){
-  y=Math.max(0,Math.min(y,max));
-  const delta=y-state.y;
-  if(blocked||y<=2)return {y,down:0,hidden:false};
-  if(delta<0)return {y,down:0,hidden:false};
-  const down=state.down+Math.max(0,delta);
-  return {y,down,hidden:state.hidden||down>=8};
-}
-function initSmartNav(){
-  const root=document.documentElement,mq=matchMedia('(max-width:959px)');
-  const scroller=pageScroller;
-  let state={y:0,down:0,hidden:false};
-  const blocked=()=>!mq.matches||document.hidden||!!ui.sheet||!!document.activeElement?.matches('input,textarea,select,[contenteditable=true]')||!!document.querySelector('.nav-dragging');
-  const apply=()=>root.classList.toggle('nav-hidden',state.hidden);
-  const reset=()=>{state={y:Math.max(0,scroller().scrollTop),down:0,hidden:false};apply()};
-  const scroll=e=>{
-    const el=scroller();
-    if(e.target!==el||!mq.matches)return;
-    state=navDecision(state,el.scrollTop,Math.max(0,el.scrollHeight-el.clientHeight),blocked());apply();
-  };
-  window.addEventListener('scroll',scroll,{passive:true,capture:true});
-  for(const event of ['pageshow','orientationchange','focusin','baumanka:navigation'])window.addEventListener(event,reset,{passive:true});
-  document.addEventListener('visibilitychange',reset);mq.addEventListener?.('change',reset);reset();
-}
-
-// v19.0.6: iOS-friendly press-and-slide navigation with pointer capture.
-(function initDragNavigation(){
-  let pages=dockPages();
-  let gesture=null, suppressClickUntil=0;
-  const indexAt=(bar,x)=>{
-    const r=gesture?.bounds||bar.getBoundingClientRect();
-    return Math.max(0,Math.min(3,Math.floor((x-r.left-5)/(r.width-10)*4)));
-  };
-  const visual=(bar,x)=>{
-    const r=gesture?.bounds||bar.getBoundingClientRect(),slot=(r.width-10)/4;
-    const pill=bar.querySelector('.nav-indicator');
-    if(!pill)return;
-    // Pill has 3px internal margins: it never crosses either rounded edge.
-    const offset=Math.max(0,Math.min(slot*3,x-r.left-5-slot/2));
-    pill.style.transform=`translateX(${offset}px)`;
-    const index=indexAt(bar,x);
-    bar.querySelectorAll('button[data-action^="dock:"]').forEach((b,i)=>b.classList.toggle('drag-hover',i===index));
-  };
-  const snap=(bar,index)=>{
-    const pill=bar.querySelector('.nav-indicator');
-    if(pill)pill.style.transform=`translateX(${index*100}%)`;
-  };
-  document.addEventListener('pointerdown',ev=>{
-    const button=ev.target instanceof Element?ev.target.closest('#nova-nav .nav button[data-action^="dock:"]'):null;
-    if(gesture||!button||ev.button!==0||matchMedia('(min-width:960px)').matches)return;
-    const bar=button.closest('.nav');pages=dockPages();
-    gesture={bounds:bar.getBoundingClientRect(),id:ev.pointerId,button,bar,x:ev.clientX,y:ev.clientY,initial:dockIndex(),moved:false};
-    try{button.setPointerCapture(ev.pointerId)}catch(_){/* Safari may refuse capture */}
-    document.documentElement.classList.remove('nav-hidden');
-  },{passive:true});
-  document.addEventListener('pointermove',ev=>{
-    const g=gesture;if(!g||ev.pointerId!==g.id)return;
-    if(Math.abs(ev.clientX-g.x)>5)g.moved=true;
-    if(ev.cancelable)ev.preventDefault();
-    if(g.moved){g.bar.classList.add('nav-dragging');visual(g.bar,ev.clientX);}
-  },{passive:false});
-  const finish=(ev,cancelled)=>{
-    const g=gesture;if(!g||ev.pointerId!==g.id)return;
-    gesture=null;
-    const index=cancelled?Math.max(0,g.initial):g.moved?indexAt(g.bar,ev.clientX):pages.indexOf(g.button.dataset.action.slice(5));
-    g.bar.classList.remove('nav-dragging');
-    g.bar.querySelectorAll('.drag-hover').forEach(b=>b.classList.remove('drag-hover'));
-    snap(g.bar,index);
-    // Suppress the synthetic click after touch release; navigate exactly once.
-    suppressClickUntil=performance.now()+650;
-    if(!cancelled&&pages[index]!==ui.page)dockRoute(pages[index]);
-    else if(cancelled)snap(g.bar,Math.max(0,pages.indexOf(ui.page)));
-    try{if(g.button.hasPointerCapture(ev.pointerId))g.button.releasePointerCapture(ev.pointerId)}catch(_){}
-  };
-  document.addEventListener('pointerup',ev=>finish(ev,false));
-  document.addEventListener('pointercancel',ev=>finish(ev,true));
-  document.addEventListener('lostpointercapture',ev=>finish(ev,true));
-  document.addEventListener('click',ev=>{
-    if(performance.now()<suppressClickUntil&&ev.target instanceof Element&&ev.target.closest('#nova-nav .nav')){
-      ev.preventDefault();ev.stopImmediatePropagation();
+  function questionsPage() {
+    const filtered = examQuestions.filter(
+      (q) =>
+        (qFilter.sub === 'all' || q.sub === qFilter.sub) &&
+        (!qFilter.search ||
+          q.text.toLowerCase().includes(qFilter.search.toLowerCase()) ||
+          (q.answer || '').toLowerCase().includes(qFilter.search.toLowerCase())),
+    );
+    const doneCount = filtered.filter((q) => q.done).length;
+    return `${section('База экзаменационных вопросов', `${doneCount}/${filtered.length} выучено`)}
+ <div class="between" style="margin-bottom:14px;flex-wrap:wrap;gap:10px"><div class="sub">Добавляй, редактируй и отмечай выученные билеты по каждому предмету</div>${btn('+ Добавить вопрос', 'sheet:question', 'primary')}</div>
+ <div class="task-filters v2-task-filters"><label>Предмет<select id="q-subject" class="input"><option value="all">Все предметы</option>${Object.entries(
+   S,
+ )
+   .map(([k, n]) => `<option value="${e(k)}" ${qFilter.sub === k ? 'selected' : ''}>${e(n)}</option>`)
+   .join(
+     '',
+   )}</select></label><label>Поиск<input id="q-search" class="input" type="search" placeholder="Поиск по тексту вопроса…" value="${e(qFilter.search)}"></label></div>
+ <div class="list">${filtered.map((q, idx) => `<div class="panel q-card ${q.done ? 'is-learned' : ''}"><div class="between" style="gap:10px;align-items:flex-start"><button type="button" class="v2-check ${q.done ? 'is-done' : ''}" data-action="qtoggle:${e(q.id)}" aria-label="Отметить выученным">${q.done ? I('check') : ''}</button><div class="body" style="flex:1;min-width:0"><small class="muted"><i class="sub-dot-sm" style="background:${subColor(q.sub)}"></i>${e(S[q.sub] || q.sub)} · №${idx + 1}</small><strong style="display:block;margin-top:4px;font-size:14px">${e(q.text)}</strong>${q.answer ? `<p class="sub" style="margin:6px 0 0;white-space:pre-wrap">${e(q.answer)}</p>` : ''}</div><div class="row-actions" style="flex:none"><button class="btn" data-action="qedit:${e(q.id)}" aria-label="Редактировать">${I('settings', 15)}</button><button class="btn danger" data-action="qdelete:${e(q.id)}" aria-label="Удалить">${I('trash', 15)}</button></div></div></div>`).join('') || '<div class="empty">Вопросов пока нет. Нажми «+ Добавить вопрос».</div>'}</div>`;
+  }
+  function notesPage() {
+    return `${section('Заметки по предметам', `${notes.length} записей`)}<form id="note-editor" class="panel form-grid"><label>Предмет<select name="sub" class="input">${Object.entries(
+      S,
+    )
+      .map(([k, n]) => `<option value="${e(k)}">${e(n)}</option>`)
+      .join(
+        '',
+      )}</select></label><label>Заголовок<input name="title" class="input" required maxlength="100" placeholder="Например, формулы к РК"></label><label class="wide">Текст заметки<textarea name="body" class="input" required maxlength="15000" rows="4" placeholder="Конспект, формулы, напоминания…"></textarea></label><button class="btn primary" type="submit">Сохранить заметку</button></form><div class="list" style="margin-top:16px">${
+      notes
+        .slice()
+        .reverse()
+        .map(
+          (n) =>
+            `<div class="panel note-card"><div class="between"><strong>${e(n.title)}</strong><button class="btn" data-action="notedelete:${e(n.id)}" aria-label="Удалить заметку">${I('trash', 16)}</button></div><small>${e(S[n.sub] || n.sub)} · ${e(n.date || '')}</small><p class="note-body">${e(n.body)}</p></div>`,
+        )
+        .join('') || '<div class="empty">Заметок пока нет</div>'
+    }</div>`;
+  }
+  function focusPage() {
+    const left = focusRunning
+      ? Math.max(0, Math.ceil((focusUntil - Date.now()) / 1000))
+      : focusLeft || focus.duration * 60;
+    return `${section('Фокус-режим', 'Учебные сессии')}<div class="panel focus-panel"><div class="sub">Таймер работает, пока открыто приложение. При закрытии вкладки сессия не записывается.</div><div class="focus-clock" id="focus-clock">${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}</div><div class="row-actions">${btn(focusRunning ? 'Пауза' : 'Начать', focusRunning ? 'focuspause' : 'focusstart', 'primary')}${btn('Сбросить', 'focusreset')}</div><label class="focus-duration">Длительность <select id="focus-duration" class="input" ${focusRunning ? 'disabled' : ''}>${[15, 25, 40, 50].map((v) => `<option value="${v}" ${focus.duration === v ? 'selected' : ''}>${v} минут</option>`).join('')}</select></label></div>${section('Завершённые сессии', `${focus.sessions.length} всего`)}<div class="list">${
+      focus.sessions
+        .slice(-8)
+        .reverse()
+        .map(
+          (x) =>
+            `<div class="list-row"><span class="symbol">${I('clock')}</span><div class="body"><strong>${e(x.minutes)} минут</strong><small>${e(x.date)}</small></div></div>`,
+        )
+        .join('') || '<div class="empty">Пока нет завершённых сессий</div>'
+    }</div>`;
+  }
+  function nachertPage() {
+    return `<div class="page nachert-page"><div class="nachert-hero"><span class="kicker">УЧЁБА / ИНСТРУМЕНТЫ</span><h2>Начерталка</h2><p>Помощник по начертательной геометрии от nachert1830.ru. Сайт принадлежит его авторам и требует подключения к интернету.</p><a class="nachert-open" href="https://nachert1830.ru/" target="_blank" rel="noopener noreferrer">Открыть оригинальный сайт ↗</a></div><div class="nachert-note">Встроенный просмотр работает, только если сайт разрешает открывать себя в других приложениях. Если внутри пусто или появляется ошибка, используй кнопку выше.</div><div class="nachert-frame-wrap"><iframe title="Начертательная геометрия — nachert1830.ru" src="https://nachert1830.ru/" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="fullscreen" ></iframe></div><p class="nachert-footer">Встроенный сайт не получает доступ к заданиям, оценкам и заметкам «Моей Бауманки».</p></div>`;
+  }
+  function focusTick() {
+    if (!focusRunning) return;
+    const left = Math.max(0, Math.ceil((focusUntil - Date.now()) / 1000)),
+      el = document.getElementById('focus-clock');
+    if (el)
+      el.textContent =
+        String(Math.floor(left / 60)).padStart(2, '0') + ':' + String(left % 60).padStart(2, '0');
+    if (!left) {
+      focusRunning = false;
+      delete document.documentElement.dataset.focusing;
+      focusLeft = 0;
+      focus.sessions.push({ minutes: focus.duration, date: new Date().toLocaleString('ru-RU') });
+      put('baumanka_focus_v19', focus);
+      if (ui.page === 'study' && ui.study === 'focus') renderPreservingPosition();
+      toast('Фокус-сессия завершена');
     }
-  },true);
-})();;
-
-// BENTO MOTION: desktop navigation can be collapsed without changing any page state.
-(function(){
-  function update(){const open=localStorage.getItem('baumanka_bento_sidebar_v22')==='open';document.documentElement.classList.toggle('bento-sidebar-open',open);const b=document.getElementById('bento-sidebar-toggle');if(b){b.setAttribute('aria-expanded',String(open));b.textContent=open?'×':'☰';b.title=open?'Скрыть меню':'Показать меню';}}
-  document.addEventListener('click',function(ev){if(ev.target instanceof Element && ev.target.closest('#bento-sidebar-toggle')){const open=document.documentElement.classList.contains('bento-sidebar-open');localStorage.setItem('baumanka_bento_sidebar_v22',open?'closed':'open');update();}});
-  document.addEventListener('keydown',function(ev){if(ev.key==='Escape'&&document.documentElement.classList.contains('bento-sidebar-open')&&matchMedia('(min-width:960px)').matches){localStorage.setItem('baumanka_bento_sidebar_v22','closed');update();}});
-  update();
-})();
-
-// BENTO 2.2.3: long-press on mobile, mouse drag on desktop; edit mode only.
-(function initBentoDragging(){
- let dragging=null,pressTimer=null,origin=null,activePointer=null,ignoreClick=false;
- const widgetOf=t=>t instanceof Element?t.closest('[data-bento-widget]'):null;
- const reset=()=>{clearTimeout(pressTimer);pressTimer=null;document.querySelectorAll('.bento-dragging,.bento-drop-target').forEach(x=>x.classList.remove('bento-dragging','bento-drop-target'));dragging=null;origin=null;activePointer=null};
- document.addEventListener('dragstart',ev=>{const w=widgetOf(ev.target);if(!bentoEditMode||!w){if(w)ev.preventDefault();return}dragging=w.dataset.bentoWidget;w.classList.add('bento-dragging');ev.dataTransfer.effectAllowed='move';ev.dataTransfer.setData('text/plain',dragging)});
- document.addEventListener('dragover',ev=>{const w=widgetOf(ev.target);if(!bentoEditMode||!dragging||!w)return;ev.preventDefault();document.querySelectorAll('.bento-drop-target').forEach(x=>x.classList.remove('bento-drop-target'));if(w.dataset.bentoWidget!==dragging)w.classList.add('bento-drop-target')});
- document.addEventListener('drop',ev=>{const w=widgetOf(ev.target);if(!bentoEditMode||!dragging||!w)return;ev.preventDefault();const from=dragging,to=w.dataset.bentoWidget;reset();ignoreClick=true;bentoMove(from,to)});
- document.addEventListener('dragend',reset);
- document.addEventListener('pointerdown',ev=>{if(!bentoEditMode||ev.pointerType==='mouse'||!ev.isPrimary)return;const handle=ev.target instanceof Element?ev.target.closest('.bento-drag-handle'):null;if(!handle)return;const w=widgetOf(handle);if(!w)return;origin={x:ev.clientX,y:ev.clientY,id:w.dataset.bentoWidget};activePointer=ev.pointerId;pressTimer=setTimeout(()=>{dragging=origin?.id||null;w.classList.add('bento-dragging');if(navigator.vibrate)navigator.vibrate(15)},230)}, {passive:true});
- document.addEventListener('pointermove',ev=>{if(ev.pointerId!==activePointer||!origin)return;if(!dragging){if(Math.hypot(ev.clientX-origin.x,ev.clientY-origin.y)>12)reset();return}ev.preventDefault();const w=widgetOf(document.elementFromPoint(ev.clientX,ev.clientY));document.querySelectorAll('.bento-drop-target').forEach(x=>x.classList.remove('bento-drop-target'));if(w&&w.dataset.bentoWidget!==dragging)w.classList.add('bento-drop-target')},{passive:false});
- document.addEventListener('pointerup',ev=>{if(ev.pointerId!==activePointer)return;const from=dragging,to=widgetOf(document.elementFromPoint(ev.clientX,ev.clientY))?.dataset.bentoWidget;reset();if(from){ignoreClick=true;if(to)bentoMove(from,to)}});
- document.addEventListener('pointercancel',reset);
- document.addEventListener('click',ev=>{if(ignoreClick){ignoreClick=false;ev.preventDefault();ev.stopImmediatePropagation()}},true);
- document.addEventListener('keydown',ev=>{if(!bentoEditMode||!ev.target?.classList?.contains('bento-drag-handle'))return;const w=widgetOf(ev.target),a=bentoOrder(),i=a.indexOf(w?.dataset.bentoWidget);if(ev.key==='ArrowUp'&&i>0){ev.preventDefault();bentoMove(a[i],a[i-1])}if(ev.key==='ArrowDown'&&i<a.length-1){ev.preventDefault();bentoMove(a[i],a[i+1])}});
-})();
-
-
-setInterval(()=>{if(!document.hidden)checkLessonNotifications()},30000);
-setTimeout(checkLessonNotifications,3000);
-
-// v3.3: Long-press & right-click quick actions on lessons and tasks
-(function initLongPressActions(){
-  let timer=null,startX=0,startY=0;
-  const openMenu=el=>{
-    if(!el||bentoEditMode)return;
-    const type=el.dataset.lpType,id=el.dataset.lpId;
-    if(!type||!id)return;
-    if(navigator.vibrate)navigator.vibrate(15);
-    ui.sheet=`quickmenu|${type}:${id}`;
-    renderSheet();
-  };
-  document.addEventListener('pointerdown',ev=>{
-    if(ev.button!==0)return;
-    const el=ev.target instanceof Element?ev.target.closest('[data-lp-type]'):null;
-    if(!el||ev.target.closest('button.native-task-check,button.v2-check,button.v2-edit'))return;
-    startX=ev.clientX;startY=ev.clientY;
-    clearTimeout(timer);
-    timer=setTimeout(()=>{timer=null;openMenu(el)},480);
-  },{passive:true});
-  document.addEventListener('pointermove',ev=>{if(timer&&Math.hypot(ev.clientX-startX,ev.clientY-startY)>10){clearTimeout(timer);timer=null}},{passive:true});
-  const cancel=()=>{clearTimeout(timer);timer=null};
-  document.addEventListener('pointerup',cancel,{passive:true});
-  document.addEventListener('pointercancel',cancel,{passive:true});
-  document.addEventListener('contextmenu',ev=>{
-    const el=ev.target instanceof Element?ev.target.closest('[data-lp-type]'):null;
-    if(!el)return;
-    ev.preventDefault();
-    openMenu(el);
+  }
+  function scoresPage() {
+    return `${section('Успеваемость', 'По дисциплинам')}<div class="metrics" style="margin-bottom:15px"><div class="metric"><small>Всего баллов</small><strong>${data.scores.reduce((n, s) => n + (Number(s.value) || 0), 0)}</strong></div><div class="metric"><small>Дисциплин</small><strong>${Object.keys(S).length}</strong></div></div><div class="pro-filters"><input type="search" id="score-search" aria-label="Поиск предметов" placeholder="Найти предмет" class="input" value="${e(scoreView.query)}"><select id="score-sort" class="input" aria-label="Сортировка"><option value="default">По порядку</option><option value="points" ${scoreView.sort === 'points' ? 'selected' : ''}>По баллам</option><option value="name" ${scoreView.sort === 'name' ? 'selected' : ''}>По названию</option></select></div><p id="score-empty" hidden>Предмет не найден</p><div id="score-list" class="list">${Object.entries(
+      S,
+    )
+      .map(([k, name]) => {
+        let sc = data.scores.filter((s) => s.sub === k),
+          open = ui.expanded === k;
+        return `<div class="panel subject" data-sub="${k}" style="--course:${subColor(k)}"><button aria-expanded="${open}" data-action="expand:${k}"><span class="symbol">${e(name[0])}</span><span class="name">${e(name)}</span><span class="pill">${sc.length ? total(k) + ' б.' : 'Нет баллов'}</span>${I('chevron', 17)}</button>${open ? `<div class="subject-detail">${sc.map((s, i) => `<div class="field"><label>${e(s.name)}</label><div class="row-actions"><input class="input" type="number" min="0" step="any" value="${Number(s.value) || 0}" data-score="${e(s.id)}" aria-label="Баллы"><button class="btn danger" data-action="scoredelete:${e(s.id)}" aria-label="Удалить">${I('trash', 16)}</button></div></div>`).join('') || '<div class="sub">Пока нет результатов</div>'}<div class="row-actions" style="margin-top:12px">${btn('+ Модуль 1', 'scoreadd:' + k + ':1')}${btn('+ Модуль 2', 'scoreadd:' + k + ':2')}${btn('К предмету', 'subjectpage:' + k)}</div></div>` : ''}</div>`;
+      })
+      .join(
+        '',
+      )}</div>${section('Физкультура')}<div class="panel"><div class="form-grid"><label>Посещения<input class="input" type="number" min="0" data-pe="visits" value="${Number(data.pe.visits) || 0}"></label><label>Баллы<input class="input" type="number" min="0" data-pe="points" value="${Number(data.pe.points) || 0}"></label></div></div>`;
+  }
+  const examView = { query: '', mode: 'all' };
+  const scoreView = { query: '', sort: 'default' };
+  let taskLimit = 50;
+  const byDate = (a, b) =>
+    ((a.date || '9999') + (a.time || '23:59')).localeCompare((b.date || '9999') + (b.time || '23:59'));
+  function examUpcoming(x, now = today()) {
+    return (
+      x.status !== 'Сдан' &&
+      x.date &&
+      (x.date > dateISO(now) ||
+        (x.date === dateISO(now) && (!x.time || minutes(x.time) >= now.getHours() * 60 + now.getMinutes())))
+    );
+  }
+  function examDistance(x) {
+    if (x.status === 'Сдан') return 'Сдан';
+    if (!x.date) return 'Нет даты';
+    const now = today(),
+      d = daysBetween(x.date, dateISO(now));
+    if (d < 0) return 'Прошёл';
+    if (d > 0) return d === 1 ? 'Завтра' : d + ' дн.';
+    if (!x.time) return 'Сегодня';
+    const m = minutes(x.time) - now.getHours() * 60 - now.getMinutes();
+    return m < 0
+      ? 'Сегодня'
+      : m === 0
+        ? 'Сейчас'
+        : m >= 60
+          ? 'Через ' + Math.floor(m / 60) + ' ч ' + (m % 60) + ' мин'
+          : 'Через ' + m + ' мин';
+  }
+  function deadline(t) {
+    const delta = t.date ? daysBetween(t.date, dateISO(today())) : null,
+      late = !done(t) && delta !== null && delta < 0;
+    return (
+      '<time class="' +
+      (late ? 'deadline-late' : '') +
+      '">' +
+      (delta === null
+        ? 'Без срока'
+        : delta === 0
+          ? 'Сегодня'
+          : delta === 1
+            ? 'Завтра'
+            : (late ? 'Просрочено · ' : '') + dmy(t.date)) +
+      '</time>'
+    );
+  }
+  function examRows() {
+    const list = data.exams
+      .filter(
+        (x) =>
+          (examView.mode === 'all' ||
+            (examView.mode === 'next'
+              ? examUpcoming(x)
+              : examView.mode === 'unknown'
+                ? !x.date
+                : !examUpcoming(x) && x.date)) &&
+          [x.subject, x.room, x.type, x.status, x.date]
+            .join(' ')
+            .toLowerCase()
+            .includes(examView.query.trim().toLowerCase()),
+      )
+      .sort(byDate);
+    return (
+      list
+        .map(
+          (x) =>
+            `<button class="exam-row" data-action="examedit:${e(x.id)}"><span class="exam-stamp">${x.date ? e(dmy(x.date)) : '—'}<strong>${e(x.time || '—')}</strong></span><span><strong>${e(x.subject)}</strong><small>${e(x.type)} · ${e(x.room || 'Аудитория уточняется')}</small><small>${e(x.status)}${x.date ? ' · ' + e(x.date.slice(0, 4)) : ''}</small></span><b data-exam-distance="${e(x.id)}">${examDistance(x)}</b></button>`,
+        )
+        .join('') ||
+      '<div class="v2-empty">' +
+        (data.exams.length ? 'Нет совпадений' : 'Добавь первое мероприятие') +
+        '</div>'
+    );
+  }
+  function examsPage() {
+    return `${section('Сессия', data.exams.length + ' мероприятий')}<div class="between"><span class="sub">Время московское</span>${btn('+ Экзамен', 'sheet:exam', 'primary')}</div>
+ <div class="pro-filters"><input type="search" class="input" id="exam-search" placeholder="Предмет или аудитория" aria-label="Поиск по сессии" value="${e(examView.query)}"><select id="exam-mode" aria-label="Период" class="input">${[
+   ['all', 'Все'],
+   ['next', 'Предстоящие'],
+   ['unknown', 'Без даты'],
+   ['past', 'Прошедшие'],
+ ]
+   .map(([k, v]) => `<option value="${k}" ${k === examView.mode ? 'selected' : ''}>${v}</option>`)
+   .join('')}</select></div><div id="exam-rows">${examRows()}</div>`;
+  }
+  function filterScores() {
+    const cards = [...document.querySelectorAll('#score-list .subject')];
+    const list = document.getElementById('score-list');
+    if (!list) return;
+    for (const el of cards)
+      el.hidden = !el
+        .querySelector('.name')
+        .textContent.toLowerCase()
+        .includes(scoreView.query.trim().toLowerCase());
+    const sort = scoreView.sort;
+    cards.sort((a, b) =>
+      sort === 'points'
+        ? total(b.dataset.sub) - total(a.dataset.sub)
+        : sort === 'name'
+          ? S[a.dataset.sub].localeCompare(S[b.dataset.sub], 'ru')
+          : Object.keys(S).indexOf(a.dataset.sub) - Object.keys(S).indexOf(b.dataset.sub),
+    );
+    list.append(...cards);
+    document.getElementById('score-empty').hidden = cards.some((c) => !c.hidden);
+  }
+  document.addEventListener('input', (ev) => {
+    const t = ev.target;
+    if (t.id === 'exam-search' || t.id === 'exam-mode') {
+      examView[t.id === 'exam-search' ? 'query' : 'mode'] = t.value;
+      document.getElementById('exam-rows').innerHTML = examRows();
+    }
+    if (t.id === 'score-search' || t.id === 'score-sort') {
+      scoreView[t.id === 'score-search' ? 'query' : 'sort'] = t.value;
+      filterScores();
+    }
   });
-})();
 
+  function prepPage() {
+    return `${section('Подготовка к экзаменам')}<div class="list">${data.exams
+      .map((x) => {
+        let arr = data.prep[x.id] || [];
+        return `<div class="panel"><div class="between"><h2>${e(x.subject)}</h2><span class="pill">${arr.filter((v) => v.done).length}/${arr.length}</span></div>${arr.map((v, i) => `<div class="field"><label><input type="checkbox" data-prep="${e(x.id)}:${i}" ${v.done ? 'checked' : ''}> ${e(v.title)}</label><button class="btn danger" aria-label="Удалить тему" data-action="prepdelete:${e(x.id)}:${i}">${I('trash', 15)}</button></div>`).join('')}<div class="row-actions" style="margin-top:10px"><input class="input" id="prep-${e(x.id)}" placeholder="Тема для повторения" style="flex:1">${btn('+', 'prepadd:' + e(x.id), 'primary')}</div></div>`;
+      })
+      .join('')}</div>`;
+  }
+  function subjectsPage() {
+    return `${section('Все дисциплины', `${Object.keys(S).length} предметов`)}<div class="list">${Object.entries(
+      S,
+    )
+      .map(
+        ([k, n]) =>
+          `<div class="list-row"><span class="symbol">${e(n[0])}</span><div class="body"><strong>${e(n)}</strong><small>${data.tasks.filter((t) => t.sub === k).length} заданий · ${total(k)} баллов</small></div><button class="btn" aria-label="Открыть предмет ${e(n)}" data-action="subjectpage:${k}">${I('arrow', 17)}</button></div>`,
+      )
+      .join('')}</div>`;
+  }
+  // Учебники хранятся отдельно от localStorage: в IndexedDB браузера.
+  const bookDBName = 'baumanka_subject_books_v206',
+    bookStore = 'books';
+  let subjectBooks = [];
+  function openBookDB() {
+    return new Promise((resolve, reject) => {
+      if (!('indexedDB' in window)) return reject(Error('Браузер не поддерживает хранение файлов'));
+      const req = indexedDB.open(bookDBName, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(bookStore)) {
+          const store = db.createObjectStore(bookStore, { keyPath: 'id' });
+          store.createIndex('subject', 'subject', { unique: false });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+  async function bookTransaction(mode, operation) {
+    const db = await openBookDB();
+    try {
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(bookStore, mode),
+          store = tx.objectStore(bookStore);
+        let request;
+        try {
+          request = operation(store);
+        } catch (err) {
+          reject(err);
+          return;
+        }
+        tx.oncomplete = () => resolve(request.result);
+        tx.onabort = () => reject(tx.error);
+        request.onerror = () => reject(request.error);
+        tx.onerror = () => reject(tx.error);
+      });
+    } finally {
+      db.close();
+    }
+  }
+  async function refreshSubjectBooks() {
+    if (ui.page !== 'subjectDetail' || !ui.subject) return;
+    const key = ui.subject;
+    try {
+      const result = (
+        await bookTransaction('readonly', (store) => store.index('subject').getAll(key))
+      ).sort((a, b) => b.created - a.created);
+      if (ui.page === 'subjectDetail' && ui.subject === key) {
+        subjectBooks = result;
+        if (
+          ['overview', 'files'].includes(subjectTab) &&
+          !ui.sheet &&
+          !document.querySelector('form[data-dirty]')
+        )
+          renderPreservingPosition();
+      }
+    } catch (err) {
+      console.warn(err);
+      toast('Не удалось загрузить учебники');
+    }
+  }
+  async function addSubjectBooks(files) {
+    if (!ui.subject || !files?.length) return;
+    const subject = ui.subject;
+    const allowed = [
+      'application/pdf',
+      'text/plain',
+      'application/epub+zip',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'application/msword',
+    ];
+    let ok = 0;
+    for (const file of files) {
+      const ext = file.name.split('.').pop().toLowerCase();
+      if (
+        (file.type && !allowed.includes(file.type) && file.type !== 'application/octet-stream') ||
+        !['pdf', 'epub', 'doc', 'docx', 'txt'].includes(ext) ||
+        file.size > 80 * 1024 * 1024
+      ) {
+        toast('Форматы: PDF, EPUB, DOC, DOCX, TXT; до 80 МБ на файл');
+        continue;
+      }
+      try {
+        await bookTransaction('readwrite', (store) =>
+          store.put({
+            id: crypto.randomUUID?.() || String(Date.now()) + Math.random(),
+            subject,
+            name: file.name,
+            type: file.type || 'application/octet-stream',
+            size: file.size,
+            created: Date.now(),
+            blob: file,
+          }),
+        );
+        ok++;
+      } catch (err) {
+        console.warn(err);
+        toast('Файл не сохранён. Проверь место и режим приватного просмотра.');
+        break;
+      }
+    }
+    if (ok) {
+      toast('Добавлено файлов: ' + ok);
+      await refreshSubjectBooks();
+    }
+  }
+  async function openSubjectBook(id) {
+    try {
+      const book = await bookTransaction('readonly', (store) => store.get(id));
+      if (!book) return toast('Файл не найден');
+      const url = URL.createObjectURL(book.blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = book.name;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (err) {
+      console.warn(err);
+      toast('Не удалось открыть файл');
+    }
+  }
+  async function deleteSubjectBook(id) {
+    if (!confirm('Удалить этот учебник с устройства?')) return;
+    try {
+      await bookTransaction('readwrite', (store) => store.delete(id));
+      await refreshSubjectBooks();
+      toast('Учебник удалён');
+    } catch {
+      toast('Не удалось удалить файл');
+    }
+  }
+  let subjectTab = 'overview',
+    subjectMetric = 0;
+  function subjectDetailPage() {
+    const k = ui.subject,
+      name = S[k] || k;
+    if (!k || !S[k]) return '<div class="page">Предмет не найден</div>';
+    const scores = data.scores.filter((x) => x.sub === k),
+      tasks = data.tasks.filter((x) => x.sub === k),
+      active = tasks.filter((x) => !done(x)),
+      finished = tasks.filter(done),
+      normalize = (x) =>
+        String(x || '')
+          .toLocaleLowerCase('ru-RU')
+          .replace(/ё/g, 'е')
+          .replace(/[^a-zа-я0-9]/g, '');
+    const matches = data.exams.filter((x) => {
+      const a = normalize(x.subject),
+        b = normalize(name);
+      return (
+        a === normalize(k) ||
+        {
+          math: ['матан', 'матанализ'],
+          ang: ['ангем'],
+          aip: ['аип'],
+          draw: ['начерт', 'начерталка'],
+          theory: ['теоринфа'],
+          eng: ['английский', 'англ'],
+          pe: ['физра', 'физкультура'],
+          hist: ['история'],
+        }[k]?.includes(a) ||
+        a === b ||
+        a.includes(b) ||
+        (b.includes(a) && a.length > 5) ||
+        (k === 'aip' && /алгоритмизац|программирован/.test(a)) ||
+        (k === 'ang' && /аналитическ.*геометр/.test(a))
+      );
+    });
+    matches.sort(byDate);
+    const books = subjectBooks.filter((x) => x.subject === k);
+    const upcoming = [];
+    const now = today();
+    for (let i = 0; i < 15; i++) {
+      const date = add(now, i);
+      for (const l of lessons(date, parity(date)))
+        if (l.sub === k && (i > 0 || minutes(l.end) > now.getHours() * 60 + now.getMinutes()))
+          upcoming.push({ date, l });
+    }
+    const next = upcoming[0];
+    const teachers = [
+      ...new Set(
+        Array.from({ length: 14 }, (_, i) => lessons(add(now, i), parity(add(now, i))))
+          .flat()
+          .filter((l) => l.sub === k && l.teacher)
+          .map((l) => l.teacher),
+      ),
+    ];
+    const exam = [...matches]
+      .filter((x) => examUpcoming(x, now) && /экзамен/i.test(x.type || ''))
+      .sort((a, b) => a.date.localeCompare(b.date))[0];
+    const qs = examQuestions.filter((q) => q.sub === k);
+    const tabs = [
+      ['overview', 'Обзор'],
+      ['grades', 'Баллы'],
+      ['tasks', 'Задания'],
+      ['controls', 'Экзамены и контрольные'],
+      ['files', 'Материалы'],
+      ['notes', 'Заметки'],
+      ['teachers', 'Преподаватели'],
+      ['classes', 'Расписание'],
+    ];
+    const empty = (t) => `<p class="ws-empty">${t}</p>`;
+    const heading = (title, action = '') => `<div class="ws-section-head"><h3>${title}</h3>${action}</div>`;
+    const scoreRows =
+      scores
+        .map(
+          (x) =>
+            `<div class="ws-row"><span>${e(x.name)}</span><strong>${Number(x.value) || 0} б.</strong></div>`,
+        )
+        .join('') || empty('Баллов пока нет');
+    const events =
+      matches
+        .map(
+          (x) =>
+            `<button class="ws-row ws-click" data-action="examedit:${e(x.id)}"><span><strong>${e(x.type || 'Экзамен')}</strong><small>${e(x.date ? dmy(x.date) : 'Дата уточняется')} · ${e(x.time || 'Время уточняется')} · ${e(x.room || 'Аудитория уточняется')}</small></span>›</button>`,
+        )
+        .join('') || empty('Мероприятий пока нет');
+    const taskRows = (items) => items.map(taskRow).join('') || empty('Заданий нет');
+    const fileRows =
+      books
+        .map(
+          (b) =>
+            `<div class="ws-row"><span><strong>${e(b.name)}</strong><small>${(b.size / 1048576).toFixed(1)} МБ</small></span><div class="ws-actions">${btn('Открыть', 'bookopen:' + e(b.id))}${btn('Удалить', 'bookdelete:' + e(b.id))}</div></div>`,
+        )
+        .join('') || empty('Материалов пока нет');
+    const folders = read('bm41_folders', {}),
+      folderNames = Object.keys(folders[k] || {});
+    const folderContent = folderNames
+      .map(
+        (f) =>
+          `<details class="ws-folder"><summary>${e(f)}</summary>${
+            books
+              .filter((b) => folders[k][f].includes(b.id))
+              .map(
+                (b) =>
+                  `<div class="ws-row"><span>${e(b.name)}</span>${btn('Открыть', 'bookopen:' + e(b.id))}</div>`,
+              )
+              .join('') || empty('Папка пуста')
+          }</details>`,
+      )
+      .join('');
+    const nextRow = next
+      ? `<button class="hub-next" data-action="hubnext:${dateISO(next.date)}"><span class="hub-date"><small>${e(next.date.toLocaleDateString('ru-RU', { month: 'short' }))}</small><strong>${next.date.getDate()}</strong></span><span><small>Ближайшая пара</small><strong>${e(next.l.kind || 'Занятие')} · ${e(next.l.start)}</strong><small>${e(weekday(next.date))} · ${e(next.l.room || 'Аудитория уточняется')}</small></span><span class="hub-chevron">›</span></button>`
+      : empty('Нет пар в ближайшие 15 дней');
+    const counts = [total(k), active.length, finished.length],
+      labels = ['Баллы', 'Активные', 'Готово'],
+      captions = ['Набрано баллов', 'Активных заданий', 'Выполненных заданий'];
+    const hubIcons = ['study', 'tasks', 'schedule', 'book', 'edit', 'user', 'schedule'],
+      hubIds = ['grades', 'tasks', 'controls', 'files', 'notes', 'teachers', 'classes'],
+      hubLabels = [
+        'Успеваемость',
+        'Задания',
+        'Экзамены и контрольные',
+        'Материалы',
+        'Заметки',
+        'Преподаватели',
+        'Расписание',
+      ],
+      hubCounts = [
+        total(k) + ' б.',
+        active.length + ' активных',
+        matches.length + ' мероприятий',
+        books.length + ' файлов',
+        notes.filter((n) => n.sub === k).length + ' записей',
+        teachers.length ? teachers.length + ' преподавателей' : 'Не указаны',
+        upcoming.length + ' пар за 15 дней',
+      ];
+    const hubMenu = hubIds
+      .map(
+        (id, i) =>
+          `<button class="hub-row" data-action="wstab:${id}"><span class="hub-icon">${I(hubIcons[i], 20) || '·'}</span><span><strong>${hubLabels[i]}</strong><small>${hubCounts[i]}</small></span><span class="hub-chevron">›</span></button>`,
+      )
+      .join('');
+    const views = {
+      classes:
+        heading('Ближайшие 15 дней') +
+        (upcoming
+          .map(
+            ({ date, l }) =>
+              `<button class="ws-row ws-click" data-action="hubnext:${dateISO(date)}"><span><strong>${e(weekday(date))} · ${e(l.start)}–${e(l.end)}</strong><small>${e([l.kind, l.room, l.teacher].filter(Boolean).join(' · '))}</small></span>›</button>`,
+          )
+          .join('') || empty('Пар пока нет')),
+      teachers:
+        teachers.map((t) => `<div class="ws-row">${e(t)}</div>`).join('') ||
+        empty('Преподаватели не указаны в расписании'),
+      overview: `<div class="hub-summary"><small>${captions[subjectMetric]}</small><strong class="hub-number">${counts[subjectMetric]}</strong><div class="hub-segment" style="--hub-index:${subjectMetric}">${labels.map((v, i) => `<button data-action="hubmetric:${i}" aria-pressed="${subjectMetric === i}">${v}</button>`).join('')}</div></div>${nextRow}<div class="smart-tools">${btn('Статус дисциплины', 'smart:status:' + k)}${btn('Калькулятор баллов', 'smart:calculator:' + k)}</div><div class="hub-menu">${hubMenu}</div>`,
+      grades: `${heading('Начисленные баллы', btn('Редактировать', 'gradesfor:' + k))}${scoreRows}<p class="ws-empty">История доступна по сохранённым записям. Максимальные баллы не указаны в исходных данных.</p>`,
+      tasks: `${heading('Активные', btn('+ Задание', 'wstask'))}${taskRows(active)}${heading('Выполненные')}${taskRows(finished)}`,
+      controls: `${heading('Контрольные', btn('Добавить', 'wsexam'))}${events}${heading('Экзаменационные вопросы', btn('+ Вопрос', 'wsquestion'))}${qs.map((q) => `<div class="ws-row"><button class="v2-check ${q.done ? 'is-done' : ''}" data-action="qtoggle:${e(q.id)}" aria-label="Отметить выученным">${q.done ? I('check') : ''}</button><span><strong>${e(q.text)}</strong><small>${e(q.answer || '')}</small></span>${btn('Изменить', 'qedit:' + e(q.id))}</div>`).join('') || empty('Вопросов пока нет')}`,
+      files: `${heading('Материалы', btn('+ Загрузить', 'bookpick'))}<input type="file" id="subject-book-input" accept=".pdf,.epub,.doc,.docx,.txt" multiple hidden>${fileRows}${heading('Папки', btn('+ Папка', 'wsfolder'))}${folderContent}${folderNames.length && books.length ? `<form id="ws-folder-form" class="ws-folder-form"><label>Файл<select name="file">${books.map((b) => `<option value="${e(b.id)}">${e(b.name)}</option>`).join('')}</select></label><label>Папка<select name="folder">${folderNames.map((f) => `<option>${e(f)}</option>`).join('')}</select></label><button class="btn" type="submit">Добавить в папку</button></form>` : ''}<p class="ws-empty">PDF, EPUB, DOC, DOCX, TXT · до 80 МБ. Файлы хранятся на устройстве и не входят в резервную копию.</p>`,
+      notes: `${heading('Заметки')}<form id="note-editor" class="form-grid"><input type="hidden" name="sub" value="${e(k)}"><label>Заголовок<input name="title" required maxlength="100"></label><label>Текст<textarea name="body" required maxlength="15000" rows="4"></textarea></label><button class="btn primary" type="submit">Сохранить заметку</button></form>${
+        notes
+          .filter((n) => n.sub === k)
+          .slice()
+          .reverse()
+          .map(
+            (n) =>
+              `<div class="ws-note"><div class="ws-row"><strong>${e(n.title)}</strong>${btn('Удалить', 'notedelete:' + e(n.id))}</div><small>${e(n.date || '')}</small><p class="note-body">${e(n.body)}</p></div>`,
+          )
+          .join('') || empty('Заметок пока нет')
+      }`,
+    };
+    return `<div class="page subject-detail-page ws-subject hub-subject ${subjectTab === 'overview' ? 'hub-overview' : 'hub-detail'}"><header class="ws-subject-header"><div><small>Дисциплина · 1 семестр · ${e(read('bm52_status', {})[k] || 'Изучается')}</small><h2>${e(name)}</h2>${exam ? `<small>Экзамен · через ${Math.round((new Date(exam.date + 'T12:00:00') - new Date(dateISO(now) + 'T12:00:00')) / 86400000)} дн.</small>` : ''}</div><details class="ws-color"><summary aria-label="Настройки цвета">${I('settings', 18)}</summary><label>Цвет <input type="color" data-subcolor="${e(k)}" value="${e(subColor(k))}"></label></details></header><div class="ws-subject-layout"><nav class="ws-subject-tabs hub-desktop-tabs" aria-label="Разделы предмета">${tabs.map(([id, label]) => `<button class="${subjectTab === id ? 'ws-active' : ''}" aria-pressed="${subjectTab === id}" data-action="wstab:${id}">${label}</button>`).join('')}</nav><section class="ws-content ws-subject-content">${subjectTab !== 'overview' ? `<div class="hub-detail-heading"><h3>${tabs.find((t) => t[0] === subjectTab)?.[1] || ''}</h3></div>` : ''}${views[subjectTab] || views.overview}</section></div></div>`;
+  }
+  function calendarPage() {
+    let d = ui.calendar,
+      y = d.getFullYear(),
+      m = d.getMonth(),
+      first = (new Date(y, m, 1).getDay() + 6) % 7,
+      last = new Date(y, m + 1, 0).getDate();
+    let selected = dateISO(ui.selected),
+      ts = data.tasks.filter((t) => t.date === selected),
+      ex = data.exams.filter((x) => x.date === selected),
+      ls = calFilter === 'deadlines' ? [] : lessons(ui.selected);
+    return `<div class="page v2-screen"><div class="v2-page-heading"><div><span class="v2-overline">ПЛАНИРОВЩИК</span><h2>Календарь дедлайнов</h2><p>Дедлайны заданий, пары и контрольные</p></div>${btn('РК / КР', 'page:controls')}</div>
+ <div class="v2-segments"><button class="${calFilter === 'all' ? 'selected' : ''}" data-action="calfilter:all">Все события</button><button class="${calFilter === 'deadlines' ? 'selected' : ''}" data-action="calfilter:deadlines">Только дедлайны</button></div>
+ <div class="panel"><div class="between" style="margin-bottom:14px">${btn('←', 'month:-1')}<strong>${d.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' })}</strong>${btn('→', 'month:1')}</div><div class="calendar">${['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map((x) => `<div class="weeklabel">${x}</div>`).join('')}${Array.from({ length: first }, () => '<button class="day" disabled></button>').join('')}${Array.from(
+   { length: last },
+   (_, i) => {
+     let v = new Date(y, m, i + 1),
+       s = dateISO(v),
+       hasT = data.tasks.some((t) => t.date === s && !done(t)),
+       hasE = data.exams.some((x) => x.date === s),
+       has = calFilter === 'deadlines' ? hasT : hasT || hasE;
+     return `<button class="day ${s === selected ? 'active' : ''} ${has ? 'has' : ''} ${hasE && calFilter !== 'deadlines' ? 'has-ctrl' : ''}" data-action="select:${s}">${i + 1}</button>`;
+   },
+ ).join('')}</div></div>
+ ${section(weekday(ui.selected))}<div class="list">${ls.map((l) => `<div class="list-row"><span class="symbol">${I('clock')}</span><div class="body"><strong><i class="sub-dot-sm" style="background:${subColor(l.sub)}"></i>${e(S[l.sub] || l.sub)}</strong><small>${e(l.start)}–${e(l.end)} · ${e(l.room)}</small></div></div>`).join('')}${ts.map((t) => `<div class="list-row"><span class="symbol">${I('check')}</span><div class="body"><strong>${e(t.title)}</strong><small><i class="sub-dot-sm" style="background:${subColor(t.sub)}"></i>${e(S[t.sub] || t.sub)} · ${e(t.status)}</small></div><button class="btn" data-action="taskedit:${e(t.id)}">${I('settings', 15)}</button></div>`).join('')}${calFilter === 'deadlines' ? '' : ex.map((x) => `<div class="list-row"><span class="symbol">${I('book')}</span><div class="body"><strong>${e(x.subject)}</strong><small>${e(x.type || 'Экзамен')} · ${e(x.time || 'Время уточняется')}</small></div></div>`).join('')}${!ls.length && !ts.length && (calFilter === 'deadlines' || !ex.length) ? '<div class="empty">На этот день событий нет</div>' : ''}</div></div>`;
+  }
+  function profilePage() {
+    return `<div class="page bm342-profile"><div class="panel"><div class="between"><div><div class="kicker">СТУДЕНТ · ИУ5</div><h2 style="font-size:24px;margin:8px 0">${e(data.name || 'Александр')}</h2><div class="sub">МГТУ им. Н. Э. Баумана<br>ИУ5-14/4 · 1 курс</div></div>${data.avatar ? `<img class="profile-photo" src="${e(data.avatar)}" alt="Аватар">` : `<span class="symbol" style="width:75px;height:75px">${I('user', 32)}</span>`}</div><details class="tg-profile-edit"><summary aria-label="Редактировать профиль">${I('pencil')} Редактировать</summary><div class="row-actions">${btn('Изменить имя', 'sheet:name')}${btn('Выбрать фото', 'avatar')}${data.avatar ? btn('Удалить фото', 'avatarclear') : ''}</div></details><input type="file" id="avatar-file" accept="image/*" hidden></div> <button class="fun-profile-link tg-pass-link" data-action="passopen">${I('qr')} Пропуск <span>QR-код →</span></button><button class="fun-profile-link" data-action="page:settings">${I('settings')} Настройки <span>Интерфейс · темы →</span></button><button class="fun-profile-link" data-action="page:fun">${I('game')} Развлечения <span>Хомяк · гороскоп →</span></button></div>`;
+  }
+  function settingsPage() {
+    return `<div class="page bm342-settings"><h2>Настройки</h2>${compactSettings()}<section class="panel"><h3>Облачная синхронизация</h3><p class="sub" id="bm-cloud-status">${e(cloud.state().status)}</p><button class="btn" data-action="cloudsettings">Настроить облако</button></section><section class="panel ny-settings"><div class="bm-season-box"><div><strong>Новогоднее оформление</strong><small>Гирлянда, снежные шапки и праздничные детали. Снегопад настраивается отдельно.</small></div><button class="bm-switch ${holidayEnabled() ? 'is-on' : ''}" role="switch" aria-checked="${holidayEnabled()}" aria-label="Новогоднее оформление" data-action="togglenewyear"><i></i></button></div></section>${section('Внешний вид · Темы и сезоны')}<div class="panel appearance-panel"><div class="bm-season-box"><div><strong>Фон темы</strong><small>Мягкий свет в цвет выбранной палитры</small></div><button class="bm-switch ${read('bm_theme_background', true) ? 'is-on' : ''}" role="switch" aria-checked="${read('bm_theme_background', true)}" aria-label="Фон темы" data-action="themebackground"><i></i></button></div><div class="bm-season-box"><div><strong>Авто-тема по времени года</strong><small>${isAutoSeason() ? `Включена · сейчас активна тема «${seasonLabels[getSeasonTheme()]}»` : `Выключена · сейчас сезон «${seasonLabels[getSeasonTheme()]}»`}</small></div><button type="button" class="bm-switch ${isAutoSeason() ? 'is-on' : ''}" data-action="autoseason" role="switch" aria-checked="${isAutoSeason()}" aria-label="Автоматическая тема по времени года"><i></i></button></div><div class="sub" style="margin:14px 0 12px">Сезонные и основные темы · выбор вручную отключает авто-сезон</div><div class="theme-grid">${[
+      ['dark', '☾', 'BMSTU Dark', 'Тёмная синяя'],
+      ['light', '☀', 'BMSTU Light', 'Светлая синяя'],
+      ['winter', '❄', 'Зима', 'Ледяной синий'],
+      ['spring', '❀', 'Весна', 'Свежая мята'],
+      ['summer', '☀', 'Лето', 'Тёплое солнце'],
+      ['autumn', '🍂', 'Осень', 'Уютный янтарь'],
+      ['alt', '✦', 'Violet', 'Фиолетовая'],
+      ['ocean', '≈', 'Ocean', 'Океан'],
+      ['rose', '✿', 'Rose', 'Розовая'],
+      ['forest', '♣', 'Forest', 'Лесная'],
+      ['sand', '◌', 'Sand', 'Песочная'],
+      ['ember', '◆', 'Ember', 'Огненная'],
+      ['mono', '◧', 'Mono', 'Монохром'],
+      ['gta6', '✺', 'GTA 6', 'Неоновый закат'],
+      ['custom', '◈', 'YOUR//STYLE', 'Своя'],
+    ]
+      .map(([id, icon, name, description]) => {
+        const active = effectiveTheme() === id;
+        return `<button type="button" class="theme-choice ${active ? 'selected' : ''}" data-action="theme:${id}" aria-pressed="${active}"><span class="theme-swatch swatch-${id}">${icon}</span><strong>${name}</strong><small>${description}</small></button>`;
+      })
+      .join(
+        '',
+      )}</div><div class="custom-controls"><div class="sub">Своя тема: цвет, фон и мягкость стекла. Фон входит в копию и синхронизируется при подключении облака.</div><label>Цвет акцентов <input id="custom-accent" type="color" value="${e(readCustomTheme().accent)}"></label><label>Прозрачность карточек <input id="custom-opacity" type="range" min="65" max="100" value="${readCustomTheme().opacity}"></label><div class="row-actions">${btn('Выбрать фон', 'wallpaper')}${btn('Убрать фон', 'wallpaperclear')}</div><input id="wallpaper-file" type="file" accept="image/*" hidden></div></div>${section('Режимы и уведомления')}<div class="panel" style="display:grid;gap:12px"><div class="bm-season-box"><div><strong>Падающий снег</strong><small>${snowEnabled() ? 'Включён · во всех разделах' : 'Выключен'}</small></div><button type="button" class="bm-switch ${snowEnabled() ? 'is-on' : ''}" data-action="togglesnow" role="switch" aria-checked="${snowEnabled()}" aria-label="Падающий снег"><i></i></button></div><div class="bm-season-box"><div><strong>Уведомления о начале пары</strong><small>${isNotifyOn() ? 'Включены · напоминание за 10 минут до пары' : 'Выключены · браузерные уведомления и тосты'}</small></div><button type="button" class="bm-switch ${isNotifyOn() ? 'is-on' : ''}" data-action="togglenotify" role="switch" aria-checked="${isNotifyOn()}" aria-label="Уведомления о начале пары"><i></i></button></div><div class="bm-season-box"><div><strong>Экзаменационный режим</strong><small>${isExamMode() ? 'Включён · главная показывает сессию и базу вопросов' : 'Выключен · обычный учебный день'}</small></div><button type="button" class="bm-switch ${isExamMode() ? 'is-on' : ''}" data-action="exammode" role="switch" aria-checked="${isExamMode()}" aria-label="Экзаменационный режим"><i></i></button></div></div>${section('Настройки главного экрана')}<div class="panel bento-profile-settings"><div class="between"><div><strong>Расположение виджетов</strong><p class="sub" style="margin:7px 0 0">Меняй порядок карточек на главной. Настройки сохраняются на этом устройстве.</p></div></div><div class="row-actions" style="margin-top:14px">${btn(bentoEditMode ? 'Завершить настройку' : 'Настроить виджеты', 'bentoedit', 'primary')}${btn('Сбросить порядок', 'bentoreset')}</div>${bentoEditMode ? '<p class="sub" style="margin-top:10px">Режим перестановки включён. Перетащи карточки на главной, затем вернись сюда и нажми «Завершить настройку».</p>' : ''}</div>${section('Резервное копирование')}<div class="panel"><p class="sub">Переносит данные старого сайта, задания, баллы, экзамены, аватарку и изменения расписания. Фон и фотографии заданий входят в копию. Пропуск и учебники остаются на устройстве.</p><div class="row-actions">${btn(I('download') + ' Скачать копию', 'backup', 'primary')}${btn('Восстановить', 'restore')}</div><div class="row-actions">${btn('Копия до импорта', 'recovery:beforeImport')}${btn('Автокопия', 'recovery:auto')}</div><input type="file" id="backup-file"  accept="application/json,.json" hidden></div>${section('Приложение')}<div class="panel"><div class="sub">Версия приложения: ${APP_VERSION} · Professional Edition · ИУ5-14/4. Расписание и дедлайны по Москве. Синхронизация через Supabase включается отдельно.</div></div></div>`;
+  }
+  function photoThumbs(photos) {
+    return photos
+      .map(
+        (p, pi) =>
+          `<div class="task-thumb-edit"><img src="${e(p)}" alt=""><button type="button" data-action="taskphotodel:${pi}" aria-label="Удалить фото">×</button></div>`,
+      )
+      .join('');
+  }
+  function updatePhotoThumbs() {
+    const thumbs = document.querySelector('#editor .task-thumbs');
+    if (thumbs) thumbs.innerHTML = photoThumbs(tempTaskPhotos || []);
+  }
+  async function attachTaskPhotos(input) {
+    const form = input.form,
+      save = form.querySelector('[type=submit]');
+    const files = Array.from(input.files || []);
+    input.value = '';
+    if (tempTaskPhotos === null) {
+      const id = String(ui.sheet).split('|')[1];
+      tempTaskPhotos = [...(data.tasks.find((x) => String(x.id) === id)?.photos || [])];
+    }
+    const draft = tempTaskPhotos;
+    save.disabled = true;
+    input.disabled = true;
+    form.dataset.attaching = 'true';
+    try {
+      for (const file of files) {
+        if (draft.length >= 3) break;
+        if (!file.type.startsWith('image/') || file.size > 20000000) {
+          toast('Выбери фото до 20 МБ');
+          continue;
+        }
+        const url = URL.createObjectURL(file);
+        try {
+          const image = new Image();
+          image.src = url;
+          await image.decode();
+          if (!form.isConnected || draft !== tempTaskPhotos) return;
+          const canvas = document.createElement('canvas'),
+            scale = Math.min(1, 800 / Math.max(image.width, image.height));
+          canvas.width = Math.max(1, Math.round(image.width * scale));
+          canvas.height = Math.max(1, Math.round(image.height * scale));
+          canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+          draft.push(canvas.toDataURL('image/jpeg', 0.72));
+          updatePhotoThumbs();
+        } finally {
+          URL.revokeObjectURL(url);
+        }
+      }
+    } catch {
+      if (form.isConnected) toast('Не удалось прочитать фотографию');
+    } finally {
+      save.disabled = false;
+      input.disabled = false;
+      delete form.dataset.attaching;
+    }
+  }
+  function sheet() {
+    if (!ui.sheet) return '';
+    let [kind, id] = ui.sheet.split('|'),
+      obj =
+        kind === 'task'
+          ? data.tasks.find((x) => String(x.id) === id)
+          : kind === 'exam'
+            ? data.exams.find((x) => String(x.id) === id)
+            : null;
+    const input = (label, key, value = '', type = 'text') =>
+      `<label>${label}<input class="input" name="${key}" type="${type}" value="${e(value)}"></label>`;
+    let content = '';
+    if (kind === 'task')
+      content = `<h2>${obj ? 'Редактировать задание' : 'Новое задание'}</h2><form id="editor" class="form-grid">${input('Название', 'title', obj?.title || '')}<label>Предмет<select name="sub">${Object.entries(
+        S,
+      )
+        .map(
+          ([k, v]) =>
+            `<option value="${k}" ${obj?.sub === k || (!obj && ui.page === 'subjectDetail' && ui.subject === k) ? 'selected' : ''}>${e(v)}</option>`,
+        )
+        .join(
+          '',
+        )}</select></label>${input('Дата', 'date', obj ? obj.date || '' : dateISO(today()), 'date')}<label>Статус<select name="status">${['Не начато', 'В процессе', 'Готово', 'Сдано', 'Принято'].map((v) => `<option ${obj?.status === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label><label class="wide">Примечание<textarea name="note">${e(obj?.note || '')}</textarea></label><div class="wide"><div class="between" style="margin-bottom:8px"><span class="small muted">Фотографии к заданию (до 3 шт.)</span><button type="button" class="btn" data-action="taskphotopick">+ Прикрепить фото</button></div><input type="file" id="task-photo-input" accept="image/*" multiple hidden><div class="task-thumbs">${photoThumbs(tempTaskPhotos ?? obj?.photos ?? [])}</div></div><div class="row-actions wide"><button class="btn primary" type="submit">Сохранить</button>${obj ? `<button type="button" class="btn danger" data-action="taskdelete:${e(obj.id)}">Удалить</button>` : ''}</div></form>`;
+    else if (kind === 'exam')
+      content = `<h2>${obj ? 'Редактировать экзамен' : 'Новый экзамен'}</h2><form id="editor" class="form-grid">${input('Предмет', 'subject', obj?.subject || '')}<label>Тип<select name="type">${['Экзамен', 'Распределённый экзамен', 'Зачёт', 'РК', 'КР'].map((v) => `<option ${obj?.type === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>${input('Дата', 'date', obj?.date || '', 'date')}${input('Время', 'time', obj?.time || '', 'time')}${input('Аудитория', 'room', obj?.room || '')}<label>Статус<select name="status">${['Запланирован', 'Дата уточняется', 'Сдан'].map((v) => `<option ${obj?.status === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label><div class="row-actions wide"><button type="submit" class="btn primary">Сохранить</button>${obj ? `<button type="button" class="btn danger" data-action="examdelete:${e(obj.id)}">Удалить</button>` : ''}</div></form>`;
+    else if (kind === 'name')
+      content = `<h2>Имя профиля</h2><form id="editor" class="form-grid">${input('Как к тебе обращаться', 'name', data.name)}<div class="wide"><button class="btn primary" type="submit">Сохранить</button></div></form>`;
+    else if (kind === 'question') {
+      const q = examQuestions.find((x) => String(x.id) === id);
+      content = `<h2>${q ? 'Редактировать вопрос' : 'Новый вопрос к экзамену'}</h2><form id="editor" class="form-grid"><label class="wide">Предмет<select name="sub">${Object.entries(
+        S,
+      )
+        .map(
+          ([k, v]) =>
+            `<option value="${k}" ${(q?.sub || qFilter.sub) === k ? 'selected' : ''}>${e(v)}</option>`,
+        )
+        .join(
+          '',
+        )}</select></label><label class="wide">Текст вопроса<textarea name="text" required rows="3" placeholder="Например: Теорема Лагранжа о конечных приращениях">${e(q?.text || '')}</textarea></label><label class="wide">Краткий ответ / заметка (необязательно)<textarea name="answer" rows="4" placeholder="Ключевые формулы, определения…">${e(q?.answer || '')}</textarea></label><div class="row-actions wide"><button class="btn primary" type="submit">Сохранить</button>${q ? `<button type="button" class="btn danger" data-action="qdelete:${e(q.id)}">Удалить</button>` : ''}</div></form>`;
+    } else if (kind === 'photoview') {
+      const [tid, pi] = id.split(':');
+      const t = data.tasks.find((x) => String(x.id) === tid);
+      const src = t?.photos?.[Number(pi)];
+      content = src
+        ? `<h2>${e(t.title)}</h2><img class="photo-lightbox-img" src="${e(src)}" alt="Фото задания">`
+        : '<p>Фото не найдено</p>';
+    } else if (kind === 'quickmenu') {
+      const [lpType, lpId] = id.split(':');
+      if (lpType === 'lesson') {
+        content = `<h2>${e(S[lpId] || lpId)}</h2><div class="list">${btn('Открыть страницу предмета', 'subjectpage:' + lpId, 'primary')}${btn('Добавить задание по предмету', 'quicktask:' + lpId)}${btn('Открыть вопросы к экзамену', 'quickq:' + lpId)}<label class="panel between"><span>Цвет предмета</span><input type="color" data-subcolor="${e(lpId)}" value="${e(subColor(lpId))}"></label></div>`;
+      } else if (lpType === 'task') {
+        const t = data.tasks.find((x) => String(x.id) === lpId);
+        content = t
+          ? `<h2>${e(t.title)}</h2><div class="list">${btn(done(t) ? 'Вернуть в активные' : 'Отметить выполненным', 'tasktoggle:' + t.id, 'primary')}${btn('Редактировать / фото', 'taskedit:' + t.id)}${btn(t.pinned ? 'Открепить' : 'Закрепить', 'pin:' + t.id)}${btn('Удалить задание', 'taskdelete:' + t.id, 'danger')}</div>`
+          : '<p>Задание не найдено</p>';
+      }
+    } else if (kind === 'subject') {
+      let k = id;
+      content = `<h2>${e(S[k])}</h2><div class="sub">Баллы: ${total(k)} · Задания: ${data.tasks.filter((t) => t.sub === k).length}</div>${section('Результаты')}${
+        data.scores
+          .filter((s) => s.sub === k)
+          .map(
+            (s) => `<div class="field"><label>${e(s.name)}</label><strong>${e(s.value)} б.</strong></div>`,
+          )
+          .join('') || '<div class="sub">Пока нет баллов</div>'
+      }${section('Задания')}${
+        data.tasks
+          .filter((t) => t.sub === k)
+          .map(
+            (t) =>
+              `<div class="field"><label>${e(t.title)}</label><span class="pill">${e(t.status)}</span></div>`,
+          )
+          .join('') || '<div class="sub">Заданий нет</div>'
+      }`;
+    }
+    return `<div class="sheet-backdrop ${kind === 'task' ? 'task-editor-backdrop' : ''}" data-action="close"><div class="sheet" role="dialog" aria-modal="true" aria-label="Редактирование"><div class="between" style="margin-bottom:14px"><span class="kicker">МОЯ БАУМАНКА · NOVA</span>${btn('Закрыть', 'close')}</div>${content}</div></div>`;
+  }
 
+  const zodiacSigns = [
+    'Овен',
+    'Телец',
+    'Близнецы',
+    'Рак',
+    'Лев',
+    'Дева',
+    'Весы',
+    'Скорпион',
+    'Стрелец',
+    'Козерог',
+    'Водолей',
+    'Рыбы',
+  ];
+  // 180 different predictions per zodiac sign. The cycle visits every prediction once.
+  if (!zodiacSigns.includes(fun.sign)) fun.sign = 'Овен';
+  const horoscopeBank = window.BAUMAN_HOROSCOPE;
+  function dailyHoroscope(sign, day, offset = 0) {
+    const si = Math.max(0, zodiacSigns.indexOf(sign));
+    const dayNumber = Math.floor(Date.UTC(day.getFullYear(), day.getMonth(), day.getDate()) / 86400000);
+    const position = (((dayNumber * 73 + si * 37 + offset) % 180) + 180) % 180; // 73 and 180 are coprime
+    const lead = horoscopeBank.starts[Math.floor(position / 12)];
+    const ending = horoscopeBank.ends[position % 12];
+    return horoscopeBank.intro[sign] + ' ' + lead + ' ' + ending;
+  }
+  const funAdvice = [
+    'Совет дня: открой конспект хотя бы на пять минут. Космос охуеет от неожиданности.',
+    'Талисман дня: рабочая ручка. Редкий артефакт, не потеряй.',
+    'Счастливое число: 2. Столько вкладок браузера закрой перед учёбой.',
+    'Космический лайфхак: сначала сохрани файл, потом экспериментируй.',
+    'Не спорь с компилятором. Он упрямее тебя и, к сожалению, прав чаще.',
+    'Звёзды советуют нормально поесть и выспаться. Да, даже гороскоп устал от твоего расписания.',
+  ];
+  function funPage() {
+    return `<div class="page fun-page tg-fun"><div class="fun-intro"><span class="kicker">BAUMAN · AFTER HOURS</span><h2>Развлечения</h2><p>Перерыв тоже по расписанию.</p></div><button class="tg-fun-card tg-ham" data-action="page:hamster"><small>МИНИ-ИГРА</small><span class="tg-fun-art">🐹</span><h2>Бауманский хомяк</h2><strong>${fun.taps.toLocaleString('ru-RU')}</strong><small>Твои тапсы · Играть →</small></button><div class="tg-fun-grid"><button class="tg-fun-card tg-horo" data-action="page:horoscope">${I('orbit', 30)}<h3>Гороскоп</h3><small>Прогноз на сегодня →</small></button><button class="tg-fun-card" data-action="page:wardrobe">${I('shirt', 30)}<h3>Гардероб · Братва</h3><small>${e(hamsterCurrent().name)} →</small></button></div></div>`;
+  }
+  function hamsterPage() {
+    return `<div class="page fun-page tg-fun"><section class="panel hamster-panel tg-game"><div class="between"><h2>Бауманский хомяк</h2><button class="icon-btn" data-action="page:wardrobe" aria-label="Гардероб">${I('shirt')}</button></div><div class="hamster-score-label">ТВОИ ТАПСЫ</div><div id="hamster-score" class="hamster-score" aria-live="polite">${fun.taps.toLocaleString('ru-RU')}</div><button id="hamster-button" class="hamster-button" data-action="hamster" aria-label="Тапнуть хомяка">${hamsterFace()}</button><p class="sub">Нажимай, чтобы собирать тапсы</p><div class="tg-game-stats"><div><small>За нажатие</small><strong>+1</strong></div><div><small>Активный скин</small><strong>${e(hamsterCurrent().name)}</strong></div></div>${btn('Открыть гардероб', 'page:wardrobe')}${btn('Сбросить счётчик', 'hamsterreset')}</section></div>`;
+  }
+  function wardrobePage() {
+    return `<div class="page fun-page tg-fun tg-wardrobe">${hamsterWardrobe()}</div>`;
+  }
+  function starMap(idx) {
+    let points = Array.from({ length: 10 }, (_, i) => [
+      14 + i * 30,
+      16 + Math.round((86 * (1 + Math.sin(7.21 * i + idx * 1.41))) / 2),
+    ]);
+    return `<polyline points="${points.join(' ')}" fill="none" stroke="currentColor" opacity=".32"/>${points.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${i % 3 === 0 ? 3 : 1.75}" fill="currentColor"/>`).join('')}`;
+  }
+  function horoscopePage() {
+    let day = Math.floor(Date.parse(dateISO(today())) / 86400000),
+      signIndex = zodiacSigns.indexOf(fun.sign),
+      forecast = dailyHoroscope(
+        fun.sign,
+        today(),
+        read('bm60_horo', {}).date === dateISO(today()) ? Number(read('bm60_horo', {}).offset) || 0 : 0,
+      ),
+      advice =
+        funAdvice[(((day + signIndex * 3) % funAdvice.length) + funAdvice.length) % funAdvice.length],
+      chaos = 25 + ((day * 17 + signIndex * 29) % 76);
+    return `<div class="page fun-page tg-fun tg-horoscope"><section class="panel horoscope-panel"><div class="kicker">КОСМИЧЕСКИЙ ПИЗДЕЦ</div><h2>Ебанутый гороскоп</h2><p class="sub">Сатирический прогноз, основанный на чистом абсурде. Звёзды за твои оценки не отвечают.</p><label class="fun-select-label">Твой знак зодиака<select class="input" id="zodiac-select" aria-label="Знак зодиака">${zodiacSigns.map((z) => `<option ${fun.sign === z ? 'selected' : ''}>${z}</option>`).join('')}</select></label><div class="zodiac-orbit"><svg class="star-map" viewBox="0 0 300 120" aria-hidden="true">${starMap(signIndex)}</svg><div class="zodiac-name">${e(fun.sign)}</div><div class="zodiac-date">${weekday(today())}</div></div><div class="fun-chaos"><div class="between"><span>УРОВЕНЬ АКАДЕМИЧЕСКОГО ПИЗДЕЦА</span><strong>${chaos}%</strong></div><div class="fun-chaos-track"><i style="width:${chaos}%"></i></div></div><div class="horoscope-message">${e(forecast)}</div><button class="btn" data-action="hororefresh">Обновить гороскоп</button><div class="fun-advice">${e(advice)}</div><div class="sub">180 неповторяющихся дней для каждого знака. Всё это шутка, а не реальное предсказание.</div></section></div>`;
+  }
+
+  // The moving time cursor is positioned against actual lesson geometry, not fixed pixels.
+  // It remains accurate if cards wrap, the viewport changes, or lessons are edited.
+  function updateLiveTimeline() {
+    const track = document.querySelector('.v2-timeline[data-schedule-date]');
+    const line = track?.querySelector('#live-clock-line');
+    if (!line) return;
+    const now = today();
+    if (track.dataset.scheduleDate !== dateISO(now)) {
+      line.hidden = true;
+      return;
+    }
+    const rows = [...track.querySelectorAll('.v2-lesson[data-start][data-end]')];
+    const minute = now.getHours() * 60 + now.getMinutes();
+    const changed = track.dataset.minute !== String(minute);
+    track.dataset.minute = String(minute);
+    for (const row of rows) {
+      const a = minutes(row.dataset.start),
+        b = minutes(row.dataset.end),
+        p = row.querySelector('.tg-progress');
+      if (p) {
+        const live = minute >= a && minute < b;
+        if (changed) p.hidden = !live;
+        if (live)
+          p.firstElementChild.style.width =
+            Math.max(0, Math.min(100, ((minute - a + now.getSeconds() / 60) / (b - a)) * 100)) + '%';
+      }
+    }
+    for (const gap of track.querySelectorAll('.tg-break')) {
+      const a = minutes(gap.dataset.from),
+        b = minutes(gap.dataset.until),
+        left = Math.max(0, b * 60 - minute * 60 - now.getSeconds());
+      if (changed || (minute >= a && minute < b))
+        gap.querySelector('small').textContent =
+          minute >= a && minute < b
+            ? `Перерыв · осталось ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
+            : `Перерыв · ${b - a} мин`;
+    }
+
+    if (changed)
+      for (const row of rows) {
+        const live = minutes(row.dataset.start) <= minute && minute < minutes(row.dataset.end);
+        row.classList.toggle('is-live', live);
+        row.classList.toggle('is-past', minute >= minutes(row.dataset.end));
+        const top = row.querySelector('.v2-lesson-top');
+        if (live && !top.querySelector('b')) top.insertAdjacentHTML('beforeend', '<b>Сейчас</b>');
+        if (!live) top.querySelector('b')?.remove();
+      }
+    if (!rows.length) {
+      line.hidden = true;
+      return;
+    }
+    const clock = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+    const start = minutes(rows[0].dataset.start),
+      end = minutes(rows[rows.length - 1].dataset.end);
+    if (clock < start || clock >= end) {
+      line.hidden = true;
+      return;
+    }
+    const stamp = [minute, track.offsetHeight, track.offsetWidth].join('/');
+    if (line.dataset.stamp === stamp && !line.hidden) return;
+    line.dataset.stamp = stamp;
+    const base = track.getBoundingClientRect();
+    const locations = rows.map((row) => {
+      const rect = row.getBoundingClientRect();
+      return {
+        start: minutes(row.dataset.start),
+        end: minutes(row.dataset.end),
+        top: rect.top - base.top,
+        bottom: rect.bottom - base.top,
+      };
+    });
+    let y = locations[0].top;
+    for (let i = 0; i < locations.length; i++) {
+      const item = locations[i],
+        next = locations[i + 1];
+      if (clock >= item.start && clock <= item.end) {
+        y =
+          item.top +
+          (item.bottom - item.top) *
+            Math.min(1, Math.max(0, (clock - item.start) / Math.max(1, item.end - item.start)));
+        break;
+      }
+      if (next && clock > item.end && clock < next.start) {
+        y =
+          item.bottom +
+          ((next.top - item.bottom) * (clock - item.end)) / Math.max(1, next.start - item.end);
+        break;
+      }
+    }
+    line.hidden = false;
+    line.style.transform = `translate3d(0,${Math.max(0, Math.min(track.offsetHeight, y))}px,0)`;
+    line.querySelector('#live-clock-time').textContent =
+      `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  }
+  function pureMenuSync() {
+    const rail = document.getElementById('bm-desktop');
+    if (rail)
+      rail.inert = !!ui.sheet || matchMedia('(max-width:959px)').matches || read('bm34_sidebar', false);
+  }
+  matchMedia('(min-width:960px)').addEventListener?.('change', () => {
+    closeFlowMenu();
+    pureMenuSync();
+    syncEditorViewport();
+  });
+  function flowRail(oldY) {
+    const rail = document.getElementById('bm-desktop');
+    if (!rail || !matchMedia('(min-width:960px)').matches) return;
+    const b = rail.querySelector('button.selected');
+    if (!b) return;
+    const lens = document.createElement('div');
+    lens.className = 'flow-rail-lens';
+    rail.prepend(lens);
+    const r = rail.getBoundingClientRect(),
+      t = b.getBoundingClientRect(),
+      y = t.top - r.top + rail.scrollTop;
+    lens.style.height = t.height + 'px';
+    lens.style.transform = `translateY(${y}px)`;
+    if (Number.isFinite(oldY)) {
+      lens.style.transition = 'none';
+      lens.style.transform = `translateY(${oldY - r.top + rail.scrollTop}px)`;
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          lens.style.transition = '';
+          lens.style.transform = `translateY(${y}px)`;
+        });
+      });
+    }
+  }
+  function closeFlowMenu() {
+    const m = document.querySelector('.flow-mode-menu');
+    if (m) m.hidden = true;
+    document.querySelector('.pure-menu-button')?.setAttribute('aria-expanded', 'false');
+  }
+  function flowLesson(i) {
+    const l = lessons(ui.date, ui.week ?? parity(ui.date))[i];
+    if (!l) return;
+    const d = smartDialog(
+      S[l.sub] || l.sub,
+      `<p class="sub">${e(weekday(ui.date))} · ${e(l.kind || 'Занятие')}</p><div class="flow-lesson-details"><div>Время <b>${e(l.start)}–${e(l.end)}</b></div><div>Аудитория <b>${e(l.room || 'Не указана')}</b></div><div>Преподаватель <b>${e(l.teacher || 'Не указан')}</b></div></div><div class="flow-settings-list">${[
+        ['Открыть дисциплину', 'subjectpage:' + l.sub],
+        ['Изменить занятие', 'flowedit:' + i + ':edit'],
+        ['Перенести занятие', 'flowedit:' + i + ':move'],
+        ['Удалить занятие', 'flowedit:' + i + ':delete'],
+      ]
+        .map(
+          ([label, act]) =>
+            `<button class="flow-setting-row" data-action="${e(act)}">${label}<span>›</span></button>`,
+        )
+        .join('')}</div>`,
+    );
+    d.querySelector('[data-action^="subjectpage:"]').addEventListener('click', () => d.close());
+  }
+  function flowDecorate(main) {
+    const homeMode = ui.page === 'home' || (ui.page === 'study' && ui.study === 'hub');
+    const mobile = main.querySelector('.pure-mobile-tools');
+    if (mobile) {
+      if (!homeMode) mobile.remove();
+      else {
+        mobile.innerHTML = `<button class="pure-menu-button" data-action="flowmenu" aria-label="Выбрать рабочую область" aria-expanded="false" aria-controls="flow-mode-menu"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 16h10"/></svg></button><div class="flow-mode-menu" id="flow-mode-menu" hidden><small>Рабочая область</small><button data-action="dockmode:today" aria-pressed="${dockMode === 'today'}">${I('home')} Сегодня ${dockMode === 'today' ? '✓' : ''}</button><button data-action="dockmode:study" aria-pressed="${dockMode === 'study'}">${I('study')} Учёба ${dockMode === 'study' ? '✓' : ''}</button></div>`;
+        if (ui.page === 'study') main.prepend(mobile);
+      }
+    }
+    if (ui.page !== 'settings') return;
+    const page = main.querySelector('.bm342-settings');
+    if (!page) return;
+    const panels = [...page.children].filter((x) => x.matches('.panel'));
+    const groups = [
+      ['appearance', 'Оформление', 'Темы, фон и компактность', 'settings'],
+      ['interface', 'Интерфейс', 'Навигация и режимы', 'home'],
+      ['widgets', 'Виджеты', 'Главный экран', 'book'],
+      ['winter', 'Новогодний режим', 'Снег и гирлянда', 'sun'],
+      ['cloud', 'Облачная синхронизация', cloud.state().status, 'cloud'],
+      ['schedule', 'Расписание', 'Пары и неучебные дни', 'schedule'],
+      ['notify', 'Уведомления', 'Напоминания о парах', 'clock'],
+      ['data', 'Данные', 'Резервные копии', 'download'],
+      ['about', 'О приложении', 'Версия 7.0', 'study'],
+    ];
+    const buckets = Object.fromEntries(groups.map(([k]) => [k, []]));
+    const compact = panels[0],
+      modes = panels[4];
+    if (compact) {
+      const labels = [...compact.querySelectorAll('label')];
+      const seg = compact.querySelector('.bm34-segments');
+      buckets.appearance.push(seg);
+      buckets.interface.push(labels[0]);
+      buckets.widgets.push(labels[1]);
+      buckets.winter.push(labels[2]);
+    }
+    buckets.cloud.push(panels[1]);
+    buckets.winter.push(panels[2]);
+    buckets.appearance.push(panels[3]);
+    if (modes) {
+      const rows = [...modes.querySelectorAll('.bm-season-box')];
+      buckets.winter.push(rows[0]);
+      buckets.notify.push(rows[1]);
+      buckets.interface.push(rows[2]);
+    }
+    buckets.widgets.push(panels[5]);
+    buckets.data.push(panels[6]);
+    buckets.about.push(panels[7]);
+    page.replaceChildren();
+    const h = document.createElement('h2');
+    h.textContent = settingsCategory
+      ? groups.find((x) => x[0] === settingsCategory)?.[1] || 'Настройки'
+      : 'Настройки';
+    page.append(h);
+    if (settingsCategory && buckets[settingsCategory]) {
+      const wrap = document.createElement('div');
+      wrap.className = 'flow-setting-body';
+      buckets[settingsCategory].filter(Boolean).forEach((n) => wrap.append(n));
+      page.append(wrap);
+      if (settingsCategory === 'schedule')
+        wrap.innerHTML =
+          '<p class="sub">Время московское. Недельный цикл привязан к понедельнику 9 ноября 2026 года (ЧС). Выходные и переносы задаются по календарю вуза вручную.</p>' +
+          btn('Открыть расписание', 'page:schedule') +
+          btn('Неучебный период', 'smart:holiday') +
+          btn('История изменений', 'smart:history');
+      if (settingsCategory === 'notify')
+        wrap.insertAdjacentHTML('beforeend', btn('Журнал уведомлений', 'smart:notices'));
+      return;
+    }
+    for (const list of [groups.slice(0, 4), groups.slice(4)]) {
+      const wrap = document.createElement('div');
+      wrap.className = 'flow-settings-list';
+      wrap.innerHTML = list
+        .map(
+          ([k, t, d, ico]) =>
+            `<button class="flow-setting-row" data-action="flowsettings:${k}"><i>${I(ico)}</i><div><strong>${e(t)}</strong><small>${e(d)}</small></div><span>›</span></button>`,
+        )
+        .join('');
+      page.append(wrap);
+    }
+  }
+  document.addEventListener(
+    'click',
+    (ev) => {
+      if (!ev.target.closest?.('.pure-mobile-tools')) closeFlowMenu();
+    },
+    true,
+  );
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape') closeFlowMenu();
+  });
+  function render() {
+    document.documentElement.dataset.newyear = String(holidayEnabled());
+    document.documentElement.dataset.drop = String(read('bm51_drop', false));
+    document.documentElement.dataset.density = compactPrefs().density;
+    syncSnow();
+    const pages = {
+      home,
+      schedule: schedulePage,
+      tasks: tasksPage,
+      study: studyPage,
+      calendar: calendarPage,
+      subjectDetail: subjectDetailPage,
+      nachert: nachertPage,
+      profile: profilePage,
+      settings: settingsPage,
+      controls: controlsPage,
+      pe: pePage,
+      fun: funPage,
+      hamster: hamsterPage,
+      wardrobe: wardrobePage,
+      horoscope: horoscopePage,
+    };
+    const app = document.getElementById('app');
+    if (!app.querySelector('#nova-content'))
+      app.innerHTML =
+        '<div id="page-scroll"><main id="nova-content" class="shell"></main></div><div id="nova-sheet"></div>';
+    const main = app.querySelector('#nova-content');
+    let desk = document.getElementById('bm-desktop');
+    const oldRailY = desk?.querySelector('.flow-rail-lens')?.getBoundingClientRect().top;
+    const railKey = [ui.page, ui.study, isExamMode(), effectiveTheme(), isAutoSeason()].join('/');
+    if (!desk || desk.dataset.state !== railKey) {
+      if (desk) desk.outerHTML = desktopNav();
+      else app.insertAdjacentHTML('afterbegin', desktopNav());
+      document.getElementById('bm-desktop').dataset.state = railKey;
+      flowRail(oldRailY);
+    }
+    const next = head() + (pages[ui.page] || home)();
+    const motionKey =
+      ui.page +
+      '|' +
+      (ui.page === 'study' ? ui.study : ui.page === 'subjectDetail' ? ui.subject + '|' + subjectTab : '');
+    const changing = main.dataset.motionKey !== motionKey;
+    main.dataset.motionKey = motionKey;
+    main.dataset.page = ui.page;
+    main.classList.toggle('page-enter', changing);
+    main.innerHTML = next;
+    if (ui.page === 'study' && ui.study === 'scores') filterScores();
+    applyBentoLayout();
+    compactDecorate(main);
+    flowDecorate(main);
+    pureMenuSync();
+    let navigation = document.getElementById('nova-nav');
+    if (!navigation) {
+      navigation = document.createElement('div');
+      navigation.id = 'nova-nav';
+      document.body.appendChild(navigation);
+    }
+    const dk = [dockMode, ui.page, ui.study].join('/');
+    if (navigation.dataset.page !== dk) {
+      if (navigation.dataset.mode === dockMode && navigation.querySelector('.nav-indicator')) {
+        const idx = dockIndex();
+        navigation.querySelector('.nav-indicator').style.transform = `translateX(${idx * 100}%)`;
+        navigation.querySelectorAll('.nav button').forEach((b, i) => {
+          b.classList.toggle('active', i === idx);
+          b.setAttribute('aria-current', i === idx ? 'page' : 'false');
+        });
+        navigation.querySelector('.dock-quick')?.remove();
+      } else {
+        navigation.innerHTML = nav();
+        navigation.dataset.mode = dockMode;
+      }
+      navigation.dataset.page = dk;
+    }
+    renderSheet();
+    applyTheme(effectiveTheme());
+    updateLiveTimeline();
+    if (ui.page === 'schedule') requestAnimationFrame(updateLiveTimeline);
+  }
+  let sheetOpener = null;
+  function renderSheet() {
+    const host = document.getElementById('nova-sheet');
+    if (!host) return;
+    const old = host.querySelector('#editor');
+    const same = host.dataset.editor === String(ui.sheet || '');
+    const draft =
+      same && old && String(ui.sheet).split('|')[0] === 'task'
+        ? Object.fromEntries(new FormData(old))
+        : null;
+    const scroll = host.querySelector('.sheet')?.scrollTop || 0;
+    if (!ui.sheet && !host.firstChild) {
+      document.documentElement.classList.remove('bm341-modal-open');
+      return;
+    }
+    if (ui.sheet) ensureBack();
+    if (ui.sheet && !host.firstChild) sheetOpener = document.activeElement;
+    const background = document.getElementById('nova-content');
+    if (background) background.inert = !!ui.sheet;
+    const desktop = document.getElementById('bm-desktop');
+    if (desktop) desktop.inert = !!ui.sheet;
+    if (!ui.sheet && sheetOpener?.isConnected) {
+      sheetOpener.focus({ preventScroll: true });
+      sheetOpener = null;
+    }
+
+    if (!ui.sheet) pureMenuSync();
+    if (
+      !ui.sheet &&
+      host.firstChild &&
+      host.dataset.editor &&
+      !matchMedia('(prefers-reduced-motion:reduce)').matches
+    ) {
+      host.dataset.editor = '';
+      const closing = host.firstChild;
+      closing.inert = true;
+      closing
+        .animate([{ opacity: 1 }, { opacity: 0 }], { duration: 130 })
+        .finished.then(() => {
+          if (!ui.sheet && host.firstChild === closing) {
+            closing.remove();
+            document.documentElement.classList.remove('bm341-modal-open');
+          }
+        })
+        .catch(() => {});
+      return;
+    }
+    host.innerHTML = sheet();
+    host.dataset.editor = String(ui.sheet || '');
+    document.documentElement.classList.toggle('bm341-modal-open', !!ui.sheet);
+    if (draft) {
+      const form = host.querySelector('#editor');
+      for (const [key, value] of Object.entries(draft)) {
+        const field = form?.elements.namedItem(key);
+        if (field && field.type !== 'file') field.value = value;
+      }
+      const panel = host.querySelector('.sheet');
+      if (panel) panel.scrollTop = scroll;
+    }
+    if (ui.sheet && !same) host.querySelector('.sheet button')?.focus({ preventScroll: true });
+    syncEditorViewport();
+  }
+  function syncEditorViewport() {
+    const v = window.visualViewport;
+    const root = document.documentElement;
+    const h = v && v.scale === 1 ? v.height : window.innerHeight;
+    root.style.setProperty('--pure-vh', Math.round(h) + 'px');
+    root.style.setProperty('--pure-top', Math.round(v?.offsetTop || 0) + 'px');
+    root.classList.toggle(
+      'pure-keyboard',
+      !!v &&
+        window.innerHeight - v.height > 120 &&
+        !!document.activeElement?.matches('input,textarea,[contenteditable=true]'),
+    );
+    root.style.setProperty('--bm341-vh', (v?.height || window.innerHeight) + 'px');
+    root.style.setProperty('--bm341-top', (v?.offsetTop || 0) + 'px');
+  }
+  window.visualViewport?.addEventListener('resize', syncEditorViewport);
+  window.visualViewport?.addEventListener('scroll', syncEditorViewport);
+  window.addEventListener('resize', syncEditorViewport);
+  window.addEventListener('pageshow', syncEditorViewport);
+  window.addEventListener('orientationchange', () => requestAnimationFrame(syncEditorViewport));
+  syncEditorViewport();
+  function refreshHomeStatus() {
+    const ny = document.getElementById('ny-days');
+    if (ny) ny.textContent = holidayDays() + ' дн.';
+    if (ui.page !== 'home' || ui.sheet || bentoEditMode) return;
+    const root = document.getElementById('nova-content');
+    if (!root) return;
+    const w = root.querySelector('#nova-weather');
+    if (w) w.textContent = weatherShort();
+    const bw = root.querySelector('#bento-weather-text');
+    if (bw && bw.textContent !== ui.weather) bw.textContent = ui.weather;
+    const a = activeLesson(),
+      l = a.lesson,
+      n = a.n;
+    const newState = a.current
+      ? 'Текущая пара'
+      : a.isBreak
+        ? 'Перемена'
+        : a.next
+          ? 'Следующая пара'
+          : 'Свободное время';
+    const board = root.querySelector('[data-phase]');
+    if (board && board.dataset.phase !== (l?.start || '') + newState) {
+      board.dataset.phase = (l?.start || '') + newState;
+      const fragment = document.createElement('template');
+      fragment.innerHTML = home();
+      for (const key of ['live', 'schedule']) {
+        const selector = '[data-bento-widget="' + key + '"]',
+          prev = root.querySelector(selector),
+          next = fragment.content.querySelector(selector);
+        if (next) {
+          if (prev) prev.replaceWith(next);
+          else root.querySelector('.native-dashboard').append(next);
+        } else prev?.remove();
+      }
+      applyBentoLayout();
+      decorateWidgets(root, '[data-bento-widget=live],[data-bento-widget=schedule]');
+      return;
+    }
+    const countdown = root.querySelector('#nova-lesson-countdown');
+    if (l && countdown) {
+      const delta = a.current ? minutes(l.end) - n : minutes(l.start) - n;
+      countdown.textContent =
+        delta >= 60 ? Math.floor(delta / 60) + ' ч ' + (delta % 60) + ' мин' : delta + ' мин';
+    }
+    const bar = root.querySelector('#nova-lesson-progress');
+    if (bar && a.isBreak && a.prev && a.next)
+      bar.style.width =
+        Math.max(
+          0,
+          Math.min(
+            100,
+            (100 * (n - minutes(a.prev.end))) / Math.max(1, minutes(a.next.start) - minutes(a.prev.end)),
+          ),
+        ) + '%';
+    if (bar && l && a.current)
+      bar.style.width =
+        Math.max(0, Math.min(100, (100 * (n - minutes(l.start))) / (minutes(l.end) - minutes(l.start)))) +
+        '%';
+  }
+
+  const toast = (message) => {
+    document.querySelector('.toast')?.remove();
+    let el = document.createElement('div');
+    el.className = 'toast';
+    el.textContent = message;
+    el.setAttribute('role', 'status');
+    (document.querySelector('dialog[open]') || document.body).append(el);
+    setTimeout(() => el.remove(), 2300);
+  };
+  function refreshTaskResults() {
+    // Only replace the results: iOS native <select> must remain mounted or its picker can reopen.
+    if (ui.page !== 'tasks') return;
+    const current = document.getElementById('task-results');
+    if (!current) return;
+    current.innerHTML = taskListHTML();
+  }
+  function renderPreservingPosition() {
+    const focus = document.activeElement;
+    const id = focus?.id;
+    const y = pageScroller().scrollTop;
+    render();
+    if (id) {
+      const next = document.getElementById(id);
+      if (next && next !== document.activeElement) next.focus({ preventScroll: true });
+    }
+    pageScroller().scrollTo({
+      top: Math.min(y, Math.max(0, pageScroller().scrollHeight - pageScroller().clientHeight)),
+      behavior: 'instant',
+    });
+  }
+  function renderAnchored() {
+    const active = document.activeElement;
+    const card = active?.closest('.subject');
+    const name = card?.querySelector('.name')?.textContent;
+    const before = card?.getBoundingClientRect().top;
+    const y = pageScroller().scrollTop;
+    render();
+    if (name && before !== undefined) {
+      const cards = [...document.querySelectorAll('.subject')];
+      const after = cards.find((x) => x.querySelector('.name')?.textContent === name);
+      if (after) pageScroller().scrollBy(0, after.getBoundingClientRect().top - before);
+      else pageScroller().scrollTo(0, y);
+    } else pageScroller().scrollTo(0, y);
+  }
+  function refreshScoreTotals() {
+    if (ui.page !== 'study' || ui.study !== 'scores') return;
+    const root = document.getElementById('nova-content');
+    if (!root) return;
+    const aggregate = root.querySelector('.metrics .metric strong');
+    if (aggregate) aggregate.textContent = data.scores.reduce((n, x) => n + (Number(x.value) || 0), 0);
+    for (const card of root.querySelectorAll('.subject')) {
+      const name = card.querySelector('.name')?.textContent;
+      const key = Object.keys(S).find((k) => S[k] === name);
+      if (!key) continue;
+      const pill = card.querySelector('.pill');
+      const sc = data.scores.filter((x) => x.sub === key);
+      if (pill) pill.textContent = sc.length ? total(key) + ' б.' : 'Нет баллов';
+    }
+  }
+  function snapshot() {
+    return { page: ui.page, study: ui.study, subject: ui.subject, subjectTab, y: pageScroller().scrollTop };
+  }
+  function rememberRoute() {
+    scrollPositions[routeKey()] = pageScroller().scrollTop;
+    backStack.push(snapshot());
+    ensureBack();
+    if (backStack.length > 60) backStack.shift();
+  }
+  function pageScroller() {
+    return matchMedia('(max-width:959px)').matches
+      ? document.getElementById('page-scroll')
+      : document.scrollingElement;
+  }
+  function showRoute(y) {
+    closeFlowMenu();
+    render();
+    pageScroller().scrollTo({ top: y, behavior: 'instant' });
+    window.dispatchEvent(new Event('baumanka:navigation'));
+  }
+  function changePage(p, fromBack = false) {
+    if (p === 'home' || p === 'schedule' || p === 'tasks') dockMode = 'today';
+    if (p === 'study') dockMode = 'study';
+    const tab = p === 'study' ? 'hub' : ui.study;
+    if (ui.page === p && ui.study === tab && !ui.sheet) return;
+    if (!fromBack) rememberRoute();
+    ui.page = p;
+    ui.study = tab;
+    ui.sheet = null;
+    if (p === 'settings') settingsCategory = '';
+    if (p === 'tasks') taskView.tab = 'active';
+    showRoute(scrollPositions[routeKey()] || 0);
+  }
+  function goBack() {
+    if (ui.page === 'settings' && settingsCategory) {
+      settingsCategory = '';
+      render();
+      pageScroller().scrollTo(0, 0);
+      return;
+    }
+    if (ui.sheet) {
+      if (allowDismiss()) {
+        ui.sheet = null;
+        renderSheet();
+      }
+      return;
+    }
+    if (ui.page === 'subjectDetail' && subjectTab !== 'overview') {
+      subjectTab = 'overview';
+      render();
+      pageScroller().scrollTo(0, 0);
+      return;
+    }
+    const previous = backStack.pop();
+    if (previous) {
+      if (previous.page === 'home' || previous.page === 'schedule' || previous.page === 'tasks')
+        dockMode = 'today';
+      if (previous.page === 'study') dockMode = 'study';
+      scrollPositions[routeKey()] = pageScroller().scrollTop;
+      Object.assign(ui, { page: previous.page, study: previous.study, subject: previous.subject });
+      subjectTab = previous.subjectTab || 'overview';
+      showRoute(previous.y || 0);
+      if (ui.page === 'subjectDetail') refreshSubjectBooks();
+    } else if (ui.page !== 'home') changePage('home', true);
+  }
+  function changeStudyTab(tab) {
+    dockMode = 'study';
+    if (!['scores', 'exams', 'questions', 'prep', 'subjects', 'notes', 'focus'].includes(tab)) return;
+    if (ui.page === 'study' && ui.study === tab) return;
+    rememberRoute();
+    ui.page = 'study';
+    ui.study = tab;
+    ui.sheet = null;
+    showRoute(scrollPositions[routeKey()] || 0);
+  }
+  function workspaceAction(a) {
+    if (!a) return false;
+    const [cmd, arg] = a.split(':');
+    if (cmd === 'gradesfor') {
+      scoreView.query = '';
+      ui.expanded = arg;
+      changeStudyTab('scores');
+      document.querySelector('[data-sub="' + arg + '"]')?.scrollIntoView({ block: 'center' });
+      return true;
+    }
+    if (cmd === 'wsmode' && ['day', 'week', 'session'].includes(arg)) {
+      scheduleView = arg;
+      renderPreservingPosition();
+      return true;
+    }
+    if (cmd === 'wsday') {
+      scheduleView = 'day';
+      action('date:' + arg);
+      return true;
+    }
+    if (cmd === 'hubnext') {
+      ui.week = null;
+      changePage('schedule');
+      scheduleView = 'day';
+      action('date:' + arg);
+      return true;
+    }
+    if (cmd === 'hubmetric' && /^[0-2]$/.test(arg)) {
+      subjectMetric = Number(arg);
+      const card = document.querySelector('.hub-summary');
+      if (card) {
+        const values = [
+          total(ui.subject),
+          data.tasks.filter((t) => t.sub === ui.subject && !done(t)).length,
+          data.tasks.filter((t) => t.sub === ui.subject && done(t)).length,
+        ];
+        card.querySelector('.hub-number').textContent = values[subjectMetric];
+        card.querySelector('small').textContent = [
+          'Набрано баллов',
+          'Активных заданий',
+          'Выполненных заданий',
+        ][subjectMetric];
+        card.querySelector('.hub-segment').style.setProperty('--hub-index', subjectMetric);
+        card
+          .querySelectorAll('.hub-segment button')
+          .forEach((b, i) => b.setAttribute('aria-pressed', String(i === subjectMetric)));
+      }
+      return true;
+    }
+    if (
+      cmd === 'wstab' &&
+      ['overview', 'grades', 'tasks', 'controls', 'files', 'notes', 'teachers', 'classes'].includes(arg)
+    ) {
+      subjectTab = arg;
+      render();
+      pageScroller().scrollTo(0, 0);
+      document
+        .querySelector('.ws-subject-tabs .ws-active')
+        ?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+      return true;
+    }
+    if (cmd === 'wstask') {
+      action('sheet:task');
+      const f = document.querySelector('#editor [name=sub]');
+      if (f) f.value = ui.subject;
+      return true;
+    }
+    if (cmd === 'wsexam') {
+      action('sheet:exam');
+      const f = document.querySelector('#editor [name=subject]');
+      if (f) f.value = S[ui.subject];
+      return true;
+    }
+    if (cmd === 'wsquestion') {
+      qFilter.sub = ui.subject;
+      action('sheet:question');
+      return true;
+    }
+    if (cmd === 'wsfolder') {
+      const f = prompt('Название папки')?.trim();
+      if (f && f.length <= 80 && !Object.hasOwn(Object.prototype, f) && f !== 'prototype') {
+        const all = read('bm41_folders', {});
+        all[ui.subject] ??= {};
+        all[ui.subject][f] ??= [];
+        put('bm41_folders', all);
+        renderPreservingPosition();
+      }
+      return true;
+    }
+    return false;
+  }
+
+  function smartDialog(title, html, handler) {
+    ensureBack();
+    document.getElementById('bm52-dialog')?.remove();
+    const d = document.createElement('dialog');
+    d.id = 'bm52-dialog';
+    d.className = 'smart-dialog';
+    d.innerHTML = `<div class="smart-head"><h2>${e(title)}</h2><button type="button" data-smart-close aria-label="Закрыть">×</button></div>${html}`;
+    document.body.append(d);
+    d.addEventListener('close', () => d.remove());
+    d.querySelector('[data-smart-close]').onclick = () => d.close();
+    d.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      handler?.(Object.fromEntries(new FormData(ev.target)), ev.target, d);
+    });
+    d.showModal();
+    return d;
+  }
+  function smartOptions(k) {
+    return Object.entries(S)
+      .map(([id, n]) => `<option value="${e(id)}" ${id === k ? 'selected' : ''}>${e(n)}</option>`)
+      .join('');
+  }
+  function smartSave(r, d) {
+    const rules = read('bm52_rules', []);
+    put('bm52_rules', [
+      ...rules,
+      {
+        ...r,
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2),
+        created: new Date().toISOString(),
+      },
+    ]);
+    d?.close();
+    renderPreservingPosition();
+    toast('Расписание обновлено');
+  }
+  function smartEdit(index, adding = false) {
+    const date = dateISO(ui.date),
+      p = ui.week ?? parity(ui.date),
+      arr = lessons(ui.date, p),
+      l = adding ? {} : arr[index];
+    if (p !== parity(ui.date)) return toast('Для редактирования выбери дату нужной учебной недели');
+    if (!l) return toast('Нет пары для изменения');
+    if (
+      adding &&
+      read('bm52_rules', []).some((r) => r.kind === 'holiday' && r.from <= date && (!r.to || date <= r.to))
+    )
+      return toast('Сначала отмени неучебный период в истории расписания');
+    const d = smartDialog(
+      adding ? 'Новая пара' : 'Изменение пары',
+      `<form class="smart-form"><p class="sub">${e(date)} · ${p === 0 ? 'ЧС' : 'ЗН'}</p>${adding ? '' : `<label>Действие<select name="operation"><option value="edit">Изменить</option><option value="delete">Удалить</option><option value="move">Перенести на другую дату</option></select></label>`}<label>Предмет<select name="sub">${smartOptions(l.sub)}</select></label><div class="smart-pair"><label>Начало<input type="time" name="start" value="${e(l.start || '08:30')}" required></label><label>Конец<input type="time" name="end" value="${e(l.end || '10:00')}" required></label></div><label>Тип занятия<input name="kind" value="${e(l.kind || 'Семинар')}"></label><label>Аудитория<input name="room" value="${e(l.room || '')}"></label><label>Преподаватель<input name="teacher" value="${e(l.teacher || '')}"></label><label>Действие распространяется на<select name="scope"><option value="once">Только выбранная дата</option><option value="same">Этот день недели · ${p === 0 ? 'ЧС' : 'ЗН'} · с выбранной даты</option><option value="both">Этот день недели · обе недели · с выбранной даты</option></select></label><label>Последний день действия (необязательно)<input type="date" name="until" min="${date}"></label><label>Новая дата (только перенос)<input type="date" name="destination"></label><button type="submit" class="btn primary">Сохранить</button></form>`,
+      (v, form, dlg) => {
+        v.scope = v.scope || 'once';
+        const kind = adding ? 'add' : v.operation;
+        if (kind !== 'delete' && (!v.start || !v.end || minutes(v.end) <= minutes(v.start)))
+          return toast('Конец пары должен быть позже начала');
+        if (v.until && v.until < date) return toast('Проверь конечную дату');
+        const lesson = {
+          sub: v.sub,
+          start: v.start,
+          end: v.end,
+          room: v.room,
+          teacher: v.teacher,
+          kind: v.kind,
+          building: l.building || '',
+        };
+        const rule = {
+          kind,
+          from: date,
+          to: v.scope === 'once' ? date : v.until || null,
+          day: ui.date.getDay(),
+          parity: v.scope === 'both' ? null : p,
+          slot: l._slot,
+          sub: l.sub,
+          originalStart: l.start,
+          matchBoth: v.scope === 'both' && !adding,
+          lesson,
+        };
+        if (kind === 'move') {
+          if (v.scope !== 'once' || !v.destination || v.destination === date)
+            return toast('Для переноса выбери другую дату и режим одной пары');
+          rule.destination = v.destination;
+          rule.destinationParity = parity(new Date(v.destination + 'T12:00:00'));
+          rule.parity = p;
+          rule.to = date;
+        }
+        if (
+          kind === 'move' &&
+          read('bm52_rules', []).some(
+            (r) => r.kind === 'holiday' && r.from <= v.destination && (!r.to || v.destination <= r.to),
+          )
+        )
+          return toast('На эту дату назначен неучебный период');
+        if (kind === 'delete' && !confirm('Удалить занятия в указанном диапазоне?')) return;
+        smartSave(rule, dlg);
+      },
+    );
+    // Keep unrelated controls visible but disabled according to operation.
+    const form = d.querySelector('form'),
+      refresh = () => {
+        const op = form.elements.operation?.value || 'add';
+        form.elements.destination.disabled = op !== 'move';
+        form.elements.scope.disabled = op === 'move';
+        if (op === 'move') form.elements.scope.value = 'once';
+        form.elements.until.disabled = form.elements.scope.value === 'once';
+      };
+    form.addEventListener('change', refresh);
+    refresh();
+  }
+  function smartAction(a) {
+    if (a === 'sheet:lesson') {
+      smartEdit(0, true);
+      return true;
+    }
+    if (a === 'sheet:change') {
+      const rows = lessons(ui.date, ui.week ?? parity(ui.date));
+      if (!rows.length) {
+        toast('Нет пар');
+        return true;
+      }
+      const d = smartDialog(
+        'Выбери пару',
+        `<div class="smart-list">${rows.map((l, i) => `<button class="btn" type="button" data-smart-index="${i}">${e(l.start + ' · ' + (S[l.sub] || l.sub))}</button>`).join('')}</div>`,
+      );
+      d.querySelectorAll('[data-smart-index]').forEach(
+        (b) =>
+          (b.onclick = () => {
+            const i = Number(b.dataset.smartIndex);
+            d.close();
+            smartEdit(i);
+          }),
+      );
+      return true;
+    }
+    if (!a?.startsWith('smart:')) return false;
+    const [, cmd, arg] = a.split(':');
+    if (cmd === 'edit') {
+      smartEdit(Number(arg));
+      return true;
+    }
+    if (cmd === 'holiday' || cmd === 'finish') {
+      const date = dateISO(ui.page === 'schedule' ? ui.date : today()),
+        finish = cmd === 'finish';
+      smartDialog(
+        finish ? 'Завершить занятия по дисциплине' : 'Неучебный период',
+        `<form class="smart-form">${finish ? `<label>Дисциплина<select name="sub">${smartOptions(arg)}</select></label>` : ''}<label>С даты<input type="date" name="from" value="${date}" required></label>${finish ? '' : '<label>По дату<input type="date" name="to" value="' + date + '" required></label><label>Причина<input name="reason" placeholder="Подтверждённый праздник или выходной"></label>'}<p class="sub">${finish ? 'Все занятия с указанной даты будут скрыты. Оценки и прошедшие занятия сохраняются.' : 'Укажи только подтверждённые неучебные дни. Автоматического календаря вуза нет.'}</p><button class="btn primary" type="submit">Подтвердить</button></form>`,
+        (v, f, d) => {
+          if (v.to && v.to < v.from) return toast('Проверь даты');
+          smartSave({ kind: cmd, from: v.from, to: v.to || null, sub: v.sub, reason: v.reason }, d);
+        },
+      );
+      return true;
+    }
+    if (cmd === 'history') {
+      const rules = read('bm52_rules', []),
+        names = {
+          add: 'Добавление',
+          edit: 'Изменение',
+          delete: 'Удаление',
+          move: 'Перенос',
+          finish: 'Завершение занятий',
+          holiday: 'Неучебный период',
+        };
+      const d = smartDialog(
+        'История расписания',
+        `<p class="sub">Отмена правила может повлиять на последующие изменения. Старые ручные правки 5.1 сохраняются отдельно.</p><div class="smart-list">${
+          rules
+            .slice()
+            .reverse()
+            .map(
+              (r) =>
+                `<div class="ws-row"><span><strong>${e(names[r.kind] || r.kind)} · ${e(S[r.lesson?.sub || r.sub] || r.reason || 'Расписание')}</strong><small>${e(r.from)}${r.to ? ' — ' + e(r.to) : ' · без срока'}${r.destination ? ' → ' + e(r.destination) : ''}</small></span><button class="btn" data-smart-undo="${e(r.id)}">Отменить</button></div>`,
+            )
+            .join('') || '<p>Новых изменений нет</p>'
+        }</div><button class="btn" data-smart-reset>Восстановить исходное расписание</button>${read('bm52_schedule_reset_backup', null) ? '<button class="btn" data-smart-recover>Отменить последний сброс</button>' : ''}`,
+      );
+      d.querySelectorAll('[data-smart-undo]').forEach(
+        (b) =>
+          (b.onclick = () => {
+            if (!confirm('Отменить это изменение?')) return;
+            put(
+              'bm52_rules',
+              rules.filter((r) => String(r.id) !== b.dataset.smartUndo),
+            );
+            d.close();
+            renderPreservingPosition();
+            action('smart:history');
+          }),
+      );
+      const recover = d.querySelector('[data-smart-recover]');
+      if (recover)
+        recover.onclick = () => {
+          if (!confirm('Заменить текущие правки сохранёнными до сброса?')) return;
+          const b = read('bm52_schedule_reset_backup', null);
+          if (!b) return;
+          data.changes = b.changes;
+          customLessons = b.customLessons;
+          persist({ bm52_rules: JSON.stringify(b.rules), bm52_schedule_reset_backup: null });
+          d.close();
+          renderPreservingPosition();
+        };
+      d.querySelector('[data-smart-reset]').onclick = () => {
+        if (
+          !confirm('Сбросить ВСЕ ручные правки расписания, включая старые? Оценки и задания не изменятся.')
+        )
+          return;
+        const backup = { rules, changes: data.changes, customLessons };
+        data.changes = [];
+        customLessons = [];
+        persist({ bm52_schedule_reset_backup: JSON.stringify(backup), bm52_rules: '[]' });
+        d.close();
+        renderPreservingPosition();
+        toast('Исходное расписание восстановлено');
+      };
+      return true;
+    }
+    if (cmd === 'calculator') {
+      const d = smartDialog(
+        'Калькулятор баллов',
+        `<form class="smart-form"><label>Дисциплина<select name="sub">${smartOptions(arg)}</select></label><label>Уже набрано<input type="number" name="current" min="0" step="any" value="${total(arg || Object.keys(S)[0])}" required></label><label>Целевой балл (укажи по правилам предмета)<input type="number" name="target" min="0" step="any" required></label><label>Максимум оставшихся баллов (необязательно)<input type="number" name="remaining" min="0" step="any"></label><button class="btn primary" type="submit">Рассчитать</button><output class="smart-result"></output></form>`,
+        (v, f) => {
+          const gap = Math.max(0, Number(v.target) - Number(v.current));
+          f.querySelector('output').textContent =
+            `Необходимо набрать: ${Number(gap.toFixed(2))} б.${v.remaining !== '' && gap > Number(v.remaining) ? ' · Цель недостижима при указанном остатке.' : ''}`;
+        },
+      );
+      d.querySelector('[name=sub]').onchange = (ev) =>
+        (d.querySelector('[name=current]').value = total(ev.target.value));
+      return true;
+    }
+    if (cmd === 'readiness') {
+      smartDialog(
+        'Готовность к сессии',
+        `<p class="sub">Прогресс по базе экзаменационных вопросов, а не прогноз оценки.</p>${Object.entries(
+          S,
+        )
+          .map(([k, n]) => {
+            const qs = examQuestions.filter((q) => q.sub === k),
+              count = qs.filter((q) => q.done).length;
+            return `<div class="smart-progress"><strong>${e(n)}</strong><small>${qs.length ? count + ' из ' + qs.length : 'Нет вопросов'}</small>${qs.length ? `<progress max="${qs.length}" value="${count}"></progress>` : ''}</div>`;
+          })
+          .join('')}`,
+      );
+      return true;
+    }
+    if (cmd === 'tickets') {
+      const d = smartDialog(
+        'Тренажёр билетов',
+        `<form class="smart-form"><label>Дисциплина<select name="sub">${smartOptions(arg)}</select></label><label>Вопросов в билете<input type="number" name="count" value="3" min="1" max="10" required></label><button class="btn primary">Случайный билет</button><div class="smart-ticket"></div></form>`,
+        (v, f) => {
+          const pool = examQuestions.filter((q) => q.sub === v.sub).slice();
+          const chosen = [];
+          while (pool.length && chosen.length < Number(v.count))
+            chosen.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+          f.querySelector('.smart-ticket').innerHTML =
+            chosen
+              .map(
+                (q, i) =>
+                  `<details><summary>${i + 1}. ${e(q.text)}</summary><p>${e(q.answer || 'Ответ ещё не добавлен')}</p></details>`,
+              )
+              .join('') || '<p>Добавь вопросы в базу предмета.</p>';
+        },
+      );
+      return true;
+    }
+    if (cmd === 'debts') {
+      const debts = data.tasks.filter((t) => !done(t) && t.date && t.date < dateISO(today()));
+      const d = smartDialog(
+        'Учебные долги',
+        `<p class="sub">Просроченные активные задания. Это не официальный список задолженностей МГТУ.</p>${debts.map((t) => `<div class="ws-row"><span><strong>${e(t.title)}</strong><small>${e(S[t.sub] || t.sub)} · ${e(t.date)}</small></span><button class="btn" data-smart-task="${e(t.id)}">Открыть</button></div>`).join('') || '<p>Просроченных заданий нет</p>'}`,
+      );
+      d.querySelectorAll('[data-smart-task]').forEach(
+        (b) =>
+          (b.onclick = () => {
+            d.close();
+            action('taskedit:' + b.dataset.smartTask);
+          }),
+      );
+      return true;
+    }
+    if (cmd === 'status') {
+      const status = read('bm52_status', {});
+      const d = smartDialog(
+        'Статусы дисциплин',
+        `<form class="smart-form">${Object.entries(S)
+          .filter(([k]) => !arg || arg === k)
+          .map(
+            ([k, n]) =>
+              `<label>${e(n)}<select name="${e(k)}">${['Изучается', 'Зачтена', 'Завершена', 'Экзамен сдан'].map((x) => `<option ${status[k] === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`,
+          )
+          .join(
+            '',
+          )}<p class="sub">Статус отражает результат. Чтобы убрать будущие пары, отдельно используй «Завершить занятия».</p><button class="btn primary">Сохранить</button></form><button class="btn" data-smart-finish>Завершить занятия</button>`,
+        (v, f, dlg) => {
+          put('bm52_status', { ...status, ...v });
+          dlg.close();
+          renderPreservingPosition();
+          toast('Статусы сохранены');
+        },
+      );
+      d.querySelector('[data-smart-finish]').onclick = () => {
+        d.close();
+        action('smart:finish' + (arg ? ':' + arg : ''));
+      };
+      return true;
+    }
+    if (cmd === 'notices') {
+      smartDialog(
+        'Журнал уведомлений',
+        `<p class="sub">Записи о напоминаниях, сформированных при открытом приложении.</p>${
+          read('bm52_notices', [])
+            .map(
+              (x) =>
+                `<div class="smart-progress"><strong>${e(x.title)}</strong><small>${e(x.body)} · ${e(new Date(x.at).toLocaleString('ru-RU'))}</small></div>`,
+            )
+            .join('') || '<p>Уведомлений пока нет</p>'
+        }`,
+      );
+      return true;
+    }
+    return false;
+  }
+
+  function action(a) {
+    if (a === 'remote-copy') {
+      const raw = localStorage.getItem('bm70_remote_conflict');
+      if (!raw) return toast('Копии пока нет');
+      try {
+        backup(store.validate(JSON.parse(raw).storage));
+      } catch {
+        toast('Не удалось прочитать копию');
+      }
+      return;
+    }
+    if (a?.startsWith('recovery:')) {
+      BMStore.checkpoint(null, a.split(':')[1])
+        .then((x) => (x ? backup(x.storage) : toast('Копии пока нет')))
+        .catch(() => toast('Хранилище недоступно'));
+      return;
+    }
+    if (a === 'passopen') {
+      ensureBack();
+      BMPass.open();
+      return;
+    }
+    if (a !== 'dockquick') document.querySelector('.dock-quick')?.remove();
+    if (a?.startsWith('dock:')) {
+      dockRoute(a.slice(5));
+      return;
+    }
+    if (a?.startsWith('dockmode:')) {
+      dockMode = a.slice(9);
+      put('bm61_mode', dockMode);
+      closeFlowMenu();
+      changePage(dockMode === 'study' ? 'study' : 'home');
+      return;
+    }
+    if (a === 'flowmenu') {
+      const m = document.querySelector('.flow-mode-menu');
+      if (m) {
+        m.hidden = !m.hidden;
+        document.querySelector('.pure-menu-button')?.setAttribute('aria-expanded', String(!m.hidden));
+      }
+      return;
+    }
+    if (a?.startsWith('flowsettings:')) {
+      settingsCategory = a.slice(13);
+      render();
+      pageScroller().scrollTo(0, 0);
+      return;
+    }
+    if (a?.startsWith('flowweek:')) {
+      const [date, i] = a.slice(9).split(':');
+      ui.date = new Date(date + 'T12:00:00');
+      render();
+      flowLesson(Number(i));
+      return;
+    }
+    if (a?.startsWith('flowlesson:')) {
+      flowLesson(Number(a.slice(11)));
+      return;
+    }
+    if (a?.startsWith('flowedit:')) {
+      const [i, op] = a.slice(9).split(':');
+      document.getElementById('bm52-dialog')?.remove();
+      smartEdit(Number(i));
+      const f = document.querySelector('#bm52-dialog form');
+      if (f && op) {
+        f.elements.operation.value = op;
+        f.elements.operation.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      return;
+    }
+    if (a === 'dockexpand') {
+      window.dispatchEvent(new Event('baumanka:navigation'));
+      return;
+    }
+    if (a === 'dockquick') {
+      window.dispatchEvent(new Event('baumanka:navigation'));
+      const old = document.querySelector('.dock-quick');
+      if (old) {
+        old.remove();
+        return;
+      }
+      const items =
+        dockMode === 'study'
+          ? [
+              ['Тренажёр билетов', 'smart:tickets'],
+              ['Дисциплины', 'study:subjects'],
+              ['Добавить вопрос', 'sheet:question'],
+            ]
+          : [
+              ['Добавить задание', 'sheet:task'],
+              ['Управление расписанием', 'page:schedule'],
+              ['Заметки', 'study:notes'],
+            ];
+      document
+        .getElementById('nova-nav')
+        .insertAdjacentHTML(
+          'afterbegin',
+          '<div class="dock-quick">' + items.map(([label, act]) => btn(label, act)).join('') + '</div>',
+        );
+      return;
+    }
+    document.querySelector('.dock-quick')?.remove();
+    if (a === 'hororefresh') {
+      const d = dateISO(today()),
+        old = read('bm60_horo', {});
+      put('bm60_horo', { date: d, offset: ((old.date === d ? old.offset : 0) + 1) % 180 });
+      renderPreservingPosition();
+      return;
+    }
+    if (a === 'cloudsettings') {
+      cloudDialog();
+      return;
+    }
+    if (smartAction(a)) return;
+    if (a === 'taskmore') {
+      taskLimit += 50;
+      refreshTaskResults();
+      return;
+    }
+    if (a === 'taskclear') {
+      Object.assign(taskView, { query: '', subject: 'all', sort: 'date' });
+      taskLimit = 50;
+      renderPreservingPosition();
+      return;
+    }
+    if (a === 'tasktools') {
+      taskView.tools = !taskView.tools;
+      const box = document.querySelector('.task-filters');
+      box.hidden = !taskView.tools;
+      document
+        .querySelector('[data-action=tasktools]')
+        .setAttribute('aria-expanded', String(taskView.tools));
+      if (taskView.tools) box.querySelector('input').focus();
+      return;
+    }
+    if (compactAction(a)) return;
+    if (workspaceAction(a)) return;
+    if (a === 'bentoedit') {
+      if (isExamMode() && !bentoEditMode) return toast('Сначала выключи экзаменационный режим');
+      bentoEditMode = !bentoEditMode;
+      if (bentoEditMode && ui.page !== 'home') {
+        changePage('home');
+      } else {
+        renderPreservingPosition();
+      }
+      return;
+    }
+    if (a === 'bentoreset') {
+      if (!confirm('Сбросить порядок виджетов?')) return;
+      store.raw(bentoLayoutKey, null);
+      renderPreservingPosition();
+      return;
+    }
+    if (!a) return;
+    let [cmd, ...parts] = a.split(':'),
+      arg = parts.join(':');
+    if (cmd === 'back') goBack();
+    else if (cmd === 'page') changePage(arg);
+    else if (cmd === 'profile') changePage('profile');
+    else if (cmd === 'study') changeStudyTab(arg);
+    else if (cmd === 'subjects') changeStudyTab('subjects');
+    else if (cmd === 'nachert') changePage('nachert');
+    else if (cmd === 'expand') {
+      ui.expanded = ui.expanded === arg ? null : arg;
+      renderAnchored();
+    } else if (cmd === 'sheet') {
+      tempTaskPhotos = null;
+      ui.sheet = arg;
+      renderSheet();
+    } else if (cmd === 'close') {
+      if (!allowDismiss()) return;
+      tempTaskPhotos = null;
+      ui.sheet = null;
+      renderSheet();
+    } else if (cmd === 'subjectpage') {
+      if (!S[arg]) return;
+      rememberRoute();
+      ui.subject = arg;
+      subjectTab = 'overview';
+      subjectMetric = 0;
+      subjectBooks = [];
+      changePage('subjectDetail', true);
+      render();
+      refreshSubjectBooks();
+    } else if (cmd === 'subjecttasks') {
+      taskView.subject = arg;
+      taskView.tab = 'active';
+      changePage('tasks');
+    } else if (cmd === 'bookpick') {
+      document.getElementById('subject-book-input')?.click();
+    } else if (cmd === 'bookopen') {
+      openSubjectBook(arg);
+    } else if (cmd === 'bookdelete') {
+      deleteSubjectBook(arg);
+    } else if (cmd === 'subject') {
+      ui.sheet = 'subject|' + arg;
+      renderSheet();
+    } else if (cmd === 'date') {
+      const before = ui.date;
+      ui.date =
+        arg === 'today'
+          ? today()
+          : /^-?\d+$/.test(arg)
+            ? add(ui.date, Number(arg))
+            : new Date(arg + 'T12:00:00');
+      if (
+        arg === 'today' ||
+        (ui.week !== null &&
+          dateISO(add(before, -((before.getDay() + 6) % 7))) !==
+            dateISO(add(ui.date, -((ui.date.getDay() + 6) % 7))))
+      )
+        ui.week = null;
+      render();
+    } else if (cmd === 'week') {
+      ui.week = (ui.week ?? parity(ui.date)) === 0 ? 1 : 0;
+      render();
+    } else if (cmd === 'month') {
+      ui.calendar = new Date(ui.calendar.getFullYear(), ui.calendar.getMonth() + Number(arg), 1);
+      render();
+    } else if (cmd === 'select') {
+      ui.selected = new Date(arg + 'T12:00:00');
+      render();
+    } else if (cmd === 'tasktab') {
+      taskView.tab = arg;
+      taskLimit = 50;
+      renderPreservingPosition();
+    } else if (cmd === 'notedelete') {
+      if (confirm('Удалить заметку?')) {
+        notes = notes.filter((n) => String(n.id) !== arg);
+        put('baumanka_notes_v19', notes);
+        renderPreservingPosition();
+      }
+    } else if (cmd === 'focusstart') {
+      focusUntil = Date.now() + (focusLeft || focus.duration * 60) * 1000;
+      focusRunning = true;
+      document.documentElement.dataset.focusing = 'true';
+      renderPreservingPosition();
+    } else if (cmd === 'focuspause') {
+      focusLeft = Math.max(0, Math.ceil((focusUntil - Date.now()) / 1000));
+      focusRunning = false;
+      delete document.documentElement.dataset.focusing;
+      renderPreservingPosition();
+    } else if (cmd === 'focusreset') {
+      focusRunning = false;
+      delete document.documentElement.dataset.focusing;
+      focusLeft = 0;
+      renderPreservingPosition();
+    } else if (cmd === 'tasktoggle') {
+      let t = data.tasks.find((x) => String(x.id) === arg);
+      if (t) {
+        t.status = done(t) ? 'В процессе' : 'Готово';
+        persist();
+        if (ui.page === 'tasks' && !ui.sheet) {
+          refreshTaskResults();
+          document.querySelector('.v2-segments .count').textContent = data.tasks.filter(
+            (x) => !done(x),
+          ).length;
+        } else {
+          ui.sheet = null;
+          renderPreservingPosition();
+        }
+        toast('Статус сохранён');
+      }
+    } else if (cmd === 'taskedit') {
+      tempTaskPhotos = null;
+      ui.sheet = 'task|' + arg;
+      renderSheet();
+    } else if (cmd === 'examedit') {
+      ui.sheet = 'exam|' + arg;
+      renderSheet();
+    } else if (cmd === 'taskdelete') {
+      if (confirm('Удалить задание?')) {
+        previousTask = data.tasks.find((x) => String(x.id) === arg);
+        data.tasks = data.tasks.filter((x) => String(x.id) !== arg);
+        persist();
+        ui.sheet = null;
+        render();
+        showUndo();
+      }
+    } else if (cmd === 'examdelete') {
+      if (confirm('Удалить экзамен?')) {
+        data.exams = data.exams.filter((x) => String(x.id) !== arg);
+        persist();
+        ui.sheet = null;
+        render();
+      }
+    } else if (cmd === 'scoreadd') {
+      let [k, module] = arg.split(':');
+      data.scores.push({
+        id: Math.max(0, ...data.scores.map((s) => Number(s.id) || 0)) + 1,
+        sub: k,
+        name: 'Модуль ' + module,
+        value: 0,
+      });
+      persist();
+      renderAnchored();
+      toast('Модуль добавлен');
+    } else if (cmd === 'scoredelete') {
+      if (confirm('Удалить результат?')) {
+        data.scores = data.scores.filter((s) => String(s.id) !== arg);
+        persist();
+        renderAnchored();
+      }
+    } else if (cmd === 'prepadd') {
+      let input = document.getElementById('prep-' + arg),
+        v = input?.value.trim();
+      if (v) {
+        (data.prep[arg] ??= []).push({ title: v, done: false });
+        persist();
+        renderPreservingPosition();
+      }
+    } else if (cmd === 'prepdelete') {
+      if (!confirm('Удалить тему подготовки?')) return;
+      let i = arg.lastIndexOf(':'),
+        id = arg.slice(0, i),
+        index = Number(arg.slice(i + 1));
+      data.prep[id]?.splice(index, 1);
+      persist();
+      render();
+    } else if (cmd === 'lessondelete') {
+      const i = Number(arg);
+      if (
+        Number.isInteger(i) &&
+        i >= 0 &&
+        i < customLessons.length &&
+        confirm('Удалить добавленную пару?')
+      ) {
+        customLessons.splice(i, 1);
+        persist();
+        render();
+      }
+    } else if (cmd === 'removechange') {
+      if (!confirm('Убрать изменение расписания?')) return;
+      data.changes.splice(Number(arg), 1);
+      persist();
+      render();
+    } else if (cmd === 'hamster') {
+      store.raw('baumanka_fun_hamster_taps', String(fun.taps + 1));
+      fun.taps++;
+      let el = document.getElementById('hamster-score');
+      if (el) el.textContent = fun.taps.toLocaleString('ru-RU');
+      let h = document.getElementById('hamster-button');
+      if (h) {
+        if (!matchMedia('(prefers-reduced-motion:reduce)').matches) {
+          h.getAnimations().forEach((x) => x.cancel());
+          h.animate([{ transform: 'scale(.94)' }, { transform: 'scale(1)' }], {
+            duration: 155,
+            easing: 'ease-out',
+          });
+        }
+      }
+    } else if (cmd === 'hamsterskin') {
+      const skin = hamsterSkins.find((s) => s.id === arg);
+      if (!skin) return;
+      store.raw(hamsterSkinKey, arg);
+      renderPreservingPosition();
+      toast('Скин «' + skin.name + '» выбран');
+    } else if (cmd === 'hamsterreset') {
+      if (confirm('Сбросить счётчик хомяка?')) {
+        store.raw('baumanka_fun_hamster_taps', '0');
+        fun.taps = 0;
+        render();
+      }
+    } else if (cmd === 'zodiac') {
+      fun.sign = arg;
+      store.raw('baumanka_fun_sign', arg);
+      render();
+    } else if (cmd === 'theme') setTheme(arg);
+    else if (cmd === 'autoseason') toggleAutoSeason();
+    else if (cmd === 'quicktheme') {
+      const cur = effectiveTheme();
+      if (isAutoSeason()) {
+        toggleAutoSeason();
+      } else {
+        setTheme(['light', 'sand'].includes(cur) ? 'dark' : 'light');
+      }
+    } else if (cmd === 'wallpaper') document.getElementById('wallpaper-file')?.click();
+    else if (cmd === 'wallpaperclear') {
+      if (!confirm('Убрать выбранный фон?')) return;
+      saveCustomTheme({ ...readCustomTheme(), wallpaper: '' });
+      toast('Фон удалён');
+    } else if (cmd === 'avatar') document.getElementById('avatar-file')?.click();
+    else if (cmd === 'avatarclear') {
+      if (!confirm('Удалить фотографию профиля?')) return;
+      data.avatar = null;
+      persist();
+      render();
+    } else if (cmd === 'backup') backup();
+    else if (cmd === 'restore') document.getElementById('backup-file')?.click();
+    else if (cmd === 'exammode') toggleExamMode();
+    else if (cmd === 'togglenewyear') {
+      put('bm513_newyear', !holidayEnabled());
+      renderPreservingPosition();
+    } else if (cmd === 'togglesnow') {
+      put('baumanka_snow_v331', !snowEnabled());
+      renderPreservingPosition();
+    } else if (cmd === 'togglenotify') toggleNotify();
+    else if (cmd === 'widgettoggle') toggleWidgetHidden(arg);
+    else if (cmd === 'calfilter') {
+      calFilter = arg;
+      renderPreservingPosition();
+    } else if (cmd === 'ctrlmonth') {
+      controlsCal = new Date(controlsCal.getFullYear(), controlsCal.getMonth() + Number(arg), 1);
+      render();
+    } else if (cmd === 'ctrlselect') {
+      controlsSelected = new Date(arg + 'T12:00:00');
+      render();
+    } else if (cmd === 'qtoggle') {
+      const q = examQuestions.find((x) => String(x.id) === arg);
+      if (q) {
+        q.done = !q.done;
+        put('baumanka_exam_questions_v33', examQuestions);
+        renderPreservingPosition();
+      }
+    } else if (cmd === 'qedit') {
+      ui.sheet = 'question|' + arg;
+      renderSheet();
+    } else if (cmd === 'qdelete') {
+      if (confirm('Удалить вопрос?')) {
+        examQuestions = examQuestions.filter((x) => String(x.id) !== arg);
+        put('baumanka_exam_questions_v33', examQuestions);
+        ui.sheet = null;
+        render();
+      }
+    } else if (cmd === 'taskphotopick') {
+      document.getElementById('task-photo-input')?.click();
+    } else if (cmd === 'taskphotodel') {
+      const form = document.getElementById('editor');
+      if (form) form.dataset.dirty = '1';
+      const idx = Number(arg);
+      if (tempTaskPhotos === null) {
+        const [, tid] = String(ui.sheet || '').split('|');
+        const t = data.tasks.find((x) => String(x.id) === tid);
+        tempTaskPhotos = [...(t?.photos || [])];
+      }
+      tempTaskPhotos.splice(idx, 1);
+      updatePhotoThumbs();
+    } else if (cmd === 'photoview') {
+      ui.sheet = 'photoview|' + arg;
+      renderSheet();
+    } else if (cmd === 'quicktask') {
+      tempTaskPhotos = [];
+      ui.sheet = 'task';
+      renderSheet();
+      setTimeout(() => {
+        const sel = document.querySelector('#editor select[name="sub"]');
+        if (sel) sel.value = arg;
+      }, 30);
+    } else if (cmd === 'quickq') {
+      qFilter.sub = arg;
+      changeStudyTab('questions');
+    }
+  }
+  function submitEditor(form) {
+    if (form.dataset.attaching || !ui.sheet || !form.isConnected) return;
+    let v = Object.fromEntries(new FormData(form).entries()),
+      [kind, id] = ui.sheet.split('|');
+    if (kind === 'task') {
+      if (!v.title?.trim()) return toast('Введи название');
+      let t = data.tasks.find((x) => String(x.id) === id);
+      if (!t) {
+        t = { id: Math.max(0, ...data.tasks.map((x) => Number(x.id) || 0)) + 1 };
+        data.tasks.push(t);
+      }
+      Object.assign(t, {
+        sub: v.sub,
+        title: v.title.trim(),
+        date: v.date,
+        status: v.status,
+        note: v.note,
+        photos: tempTaskPhotos !== null ? tempTaskPhotos : t.photos || [],
+      });
+    } else if (kind === 'exam') {
+      if (!v.subject?.trim()) return toast('Введи предмет');
+      let x = data.exams.find((x) => String(x.id) === id);
+      if (!x) {
+        x = { id: 'exam_' + Date.now() };
+        data.exams.push(x);
+      }
+      Object.assign(x, {
+        subject: v.subject.trim(),
+        type: v.type,
+        date: v.date,
+        time: v.time,
+        room: v.room,
+        status: v.status,
+      });
+    } else if (kind === 'question') {
+      if (!v.text?.trim()) return toast('Введи текст вопроса');
+      let q = examQuestions.find((x) => String(x.id) === id);
+      if (!q) {
+        q = { id: 'q_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), done: false };
+        examQuestions.push(q);
+      }
+      Object.assign(q, { sub: v.sub, text: v.text.trim(), answer: (v.answer || '').trim() });
+      put('baumanka_exam_questions_v33', examQuestions);
+    } else if (kind === 'name') data.name = v.name.trim().slice(0, 70) || 'Александр';
+    persist();
+    tempTaskPhotos = null;
+    ui.sheet = null;
+    render();
+    toast('Сохранено');
+  }
+  function readCustomTheme() {
+    try {
+      const x = read('nova_custom_theme_v18', {});
+      return {
+        accent: /^#[0-9a-f]{6}$/i.test(x.accent) ? x.accent : '#74d7cf',
+        opacity: Number.isFinite(+x.opacity) ? Math.max(65, Math.min(100, +x.opacity)) : 88,
+        wallpaper:
+          typeof x.wallpaper === 'string' && x.wallpaper.startsWith('data:image/') ? x.wallpaper : '',
+      };
+    } catch {
+      return { accent: '#74d7cf', opacity: 88, wallpaper: '' };
+    }
+  }
+  const autoSeasonKey = 'baumanka_auto_season_v32';
+  const seasonLabels = { winter: 'Зима', spring: 'Весна', summer: 'Лето', autumn: 'Осень' };
+  function getSeasonTheme(d = today()) {
+    const m = d.getMonth();
+    if (m === 11 || m <= 1) return 'winter';
+    if (m <= 4) return 'spring';
+    if (m <= 7) return 'summer';
+    return 'autumn';
+  }
+  function isAutoSeason() {
+    return localStorage.getItem(autoSeasonKey) === '1';
+  }
+  function effectiveTheme() {
+    return isAutoSeason() ? getSeasonTheme() : localStorage.getItem('nova_theme') || 'dark';
+  }
+  function toggleAutoSeason() {
+    const next = !isAutoSeason();
+    store.raw(autoSeasonKey, next ? '1' : '0');
+    applyTheme(effectiveTheme());
+    render();
+    toast(next ? `Авто-сезон включён · ${seasonLabels[getSeasonTheme()]}` : 'Авто-сезон отключён');
+  }
+  function applyTheme(t) {
+    const root = document.documentElement;
+    const name = [
+      'dark',
+      'light',
+      'alt',
+      'custom',
+      'system',
+      'ocean',
+      'rose',
+      'forest',
+      'sand',
+      'ember',
+      'mono',
+      'gta6',
+      'winter',
+      'spring',
+      'summer',
+      'autumn',
+    ].includes(t)
+      ? t
+      : 'dark';
+    const current =
+      name === 'system' ? (matchMedia('(prefers-color-scheme:light)').matches ? 'light' : 'dark') : name;
+    if (root.dataset.theme === current && root.hasAttribute('data-backdrop') && current !== 'custom')
+      return;
+    root.dataset.theme = current;
+    root.dataset.backdrop = String(read('bm_theme_background', true));
+    const c = readCustomTheme();
+    root.style.setProperty('--custom-accent', c.accent);
+    root.style.setProperty('--custom-opacity', String(c.opacity) + '%');
+    root.style.setProperty('--custom-wallpaper', c.wallpaper ? 'url("' + c.wallpaper + '")' : 'none');
+    document.querySelector('meta[name="theme-color"]').content =
+      {
+        light: '#f4f6fa',
+        alt: '#1a1027',
+        custom: '#102c32',
+        ocean: '#091b30',
+        rose: '#271321',
+        forest: '#0b2119',
+        sand: '#f4eddf',
+        ember: '#281510',
+        mono: '#111111',
+        gta6: '#271b46',
+        winter: '#081320',
+        spring: '#0a1916',
+        summer: '#0a1724',
+        autumn: '#19110d',
+        dark: '#0e1015',
+      }[root.dataset.theme] || '#090d14';
+  }
+  function saveCustomTheme(v) {
+    try {
+      store.raw('nova_custom_theme_v18', JSON.stringify(v));
+      applyTheme(effectiveTheme());
+      updateLiveTimeline();
+      if (ui.page === 'schedule') requestAnimationFrame(updateLiveTimeline);
+    } catch {
+      toast('Не хватает места для фона. Выбери изображение поменьше');
+    }
+  }
+  function setTheme(t, keepAuto = false) {
+    const wasAuto = isAutoSeason();
+    store.commit({ nova_theme: t, ...(!keepAuto && wasAuto ? { [autoSeasonKey]: '0' } : {}) });
+    applyTheme(effectiveTheme());
+    render();
+    if (!keepAuto && wasAuto) toast('Авто-сезон отключён');
+  }
+  function backup(storage = store.snapshot()) {
+    let blob = new Blob(
+        [
+          JSON.stringify(
+            { format: 'moya-baumanka-backup', version: 1, created: new Date().toISOString(), storage },
+            null,
+            2,
+          ),
+        ],
+        { type: 'application/json' },
+      ),
+      url = URL.createObjectURL(blob),
+      a = document.createElement('a');
+    a.href = url;
+    a.download = 'moya-baumanka-backup-' + dateISO(today()) + '.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }
+  async function restore(file) {
+    if (!file) return;
+    if (file.size > 24e6) return toast('Файл больше 24 МБ');
+    try {
+      const o = JSON.parse(await file.text());
+      if (o.format !== 'moya-baumanka-backup' || o.version !== 1) throw Error('Неверный формат');
+      const next = store.validate(o.storage),
+        list = Object.keys(next);
+      if (!list.length) throw Error('Копия пуста');
+      if (
+        !confirm(
+          'Заменить разделы из копии (' +
+            list.length +
+            ')? Остальные останутся без изменений. Перед импортом будет создана локальная копия.',
+        )
+      )
+        return;
+      const before = store.snapshot();
+      await BMStore.checkpoint(before);
+      if (stale || JSON.stringify(before) !== JSON.stringify(store.snapshot()))
+        throw Error('Данные изменились во время импорта');
+      store.apply(next, list);
+      location.reload();
+    } catch (err) {
+      toast('Импорт остановлен. ' + err.message);
+    } finally {
+      const input = document.getElementById('backup-file');
+      if (input) input.value = '';
+    }
+  }
+  function weatherShort() {
+    return ui.weather.match(/^-?\d+°/)?.[0] || '—';
+  }
+  async function weather() {
+    const cacheKey = 'baumanka_weather_cache_v177';
+    try {
+      if (!navigator.onLine) throw Error();
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 9000);
+      let response;
+      try {
+        response = await fetch(
+          'https://api.open-meteo.com/v1/forecast?latitude=55.7558&longitude=37.6173&current=temperature_2m,weather_code&timezone=Europe%2FMoscow',
+          { cache: 'no-store', signal: ctrl.signal },
+        );
+      } finally {
+        clearTimeout(timer);
+      }
+      if (!response.ok) throw Error('Weather HTTP ' + response.status);
+      const j = await response.json();
+      if (!Number.isFinite(j?.current?.temperature_2m)) throw Error('Invalid weather');
+      ui.weather = Math.round(j.current.temperature_2m) + '° · Москва';
+      ui.weatherCode = j.current.weather_code;
+      try {
+        localStorage.setItem(
+          cacheKey,
+          JSON.stringify({ label: ui.weather, code: ui.weatherCode, at: Date.now() }),
+        );
+      } catch {}
+    } catch (err) {
+      let cached = null;
+      try {
+        cached = JSON.parse(localStorage.getItem(cacheKey) || 'null');
+      } catch {}
+      ui.weather = typeof cached?.label === 'string' ? cached.label + ' · ранее' : 'Погода недоступна';
+    }
+    const chip = document.getElementById('nova-weather');
+    if (chip) {
+      chip.textContent = weatherShort();
+      chip.parentElement.title = ui.weather;
+    }
+    const bchip = document.getElementById('bento-weather-text');
+    if (bchip && bchip.textContent !== ui.weather) bchip.textContent = ui.weather;
+  }
+
+  document.addEventListener('click', (ev) => {
+    let b = ev.target instanceof Element ? ev.target.closest('[data-action]') : null;
+    if (!ev.target.closest?.('#nova-nav')) document.querySelector('.dock-quick')?.remove();
+    if (!b) return;
+    if (b.classList.contains('sheet-backdrop') && ev.target !== b) return;
+    action(b.dataset.action);
+  });
+  document.addEventListener('submit', (ev) => {
+    if (ev.target.id === 'ws-folder-form') {
+      ev.preventDefault();
+      const v = Object.fromEntries(new FormData(ev.target));
+      const all = read('bm41_folders', {});
+      const arr = all[ui.subject]?.[v.folder];
+      if (Array.isArray(arr) && !arr.includes(v.file)) {
+        arr.push(v.file);
+        put('bm41_folders', all);
+        renderPreservingPosition();
+      }
+      return;
+    }
+    if (ev.target.id === 'editor') {
+      ev.preventDefault();
+      submitEditor(ev.target);
+    }
+    if (ev.target.id === 'note-editor') {
+      ev.preventDefault();
+      const v = Object.fromEntries(new FormData(ev.target).entries());
+      if (!v.title?.trim() || !v.body?.trim()) return;
+      notes.push({
+        id: String(Date.now()) + '_' + Math.random().toString(36).slice(2, 7),
+        sub: v.sub,
+        title: v.title.trim().slice(0, 100),
+        body: v.body.trim().slice(0, 15000),
+        date: today().toLocaleDateString('ru-RU'),
+      });
+      put('baumanka_notes_v19', notes);
+      renderPreservingPosition();
+      toast('Заметка сохранена');
+    }
+  });
+  document.addEventListener('input', (ev) => {
+    if (ev.target.form) ev.target.form.dataset.dirty = '1';
+    if (ev.target.id === 'task-search') {
+      taskLimit = 50;
+      taskView.query = ev.target.value;
+      refreshTaskResults();
+    }
+    if (ev.target?.id === 'q-search') {
+      qFilter.search = ev.target.value;
+      const tmp = document.createElement('div');
+      tmp.innerHTML = questionsPage();
+      for (const sel of ['.list', '.section-head']) {
+        const el = document.querySelector('.v2-study-body ' + sel);
+        if (el) el.replaceWith(tmp.querySelector(sel));
+      }
+    }
+  });
+  document.addEventListener('change', (ev) => {
+    let t = ev.target;
+    if (t.id === 'q-subject') {
+      qFilter.sub = t.value;
+      renderPreservingPosition();
+    }
+    if (t.dataset.subcolor) {
+      subjectColors[t.dataset.subcolor] = t.value;
+      put('baumanka_subject_colors_v33', subjectColors);
+      renderPreservingPosition();
+      toast('Цвет предмета обновлён');
+    }
+    if (t.id === 'task-photo-input') attachTaskPhotos(t);
+    if (t.id === 'subject-book-input') {
+      addSubjectBooks(Array.from(t.files || []));
+      t.value = '';
+    }
+    if (t.id === 'task-subject') {
+      taskView.subject = t.value;
+      refreshTaskResults();
+    }
+    if (t.id === 'task-sort') {
+      taskView.sort = t.value;
+      refreshTaskResults();
+    }
+    if (t.id === 'focus-duration') {
+      focus.duration = Number(t.value);
+      focusLeft = 0;
+      put('baumanka_focus_v19', focus);
+      renderPreservingPosition();
+    }
+    if (t.dataset.score) {
+      if (!t.value || !t.validity.valid) {
+        t.value = t.defaultValue;
+        return toast('Введи число от нуля');
+      }
+      t.defaultValue = t.value;
+      let x = data.scores.find((s) => String(s.id) === t.dataset.score);
+      if (x) {
+        x.value = Math.max(0, Number(t.value) || 0);
+        persist();
+        refreshScoreTotals();
+        toast('Баллы сохранены');
+      }
+    }
+    if (t.dataset.pe) {
+      if (!t.value || !t.validity.valid) {
+        t.value = t.defaultValue;
+        return toast('Проверь значение');
+      }
+      t.defaultValue = t.value;
+      data.pe[t.dataset.pe] = Math.max(0, Number(t.value) || 0);
+      persist();
+      toast('Сохранено');
+    }
+    if (t.dataset.prep) {
+      let i = t.dataset.prep.lastIndexOf(':'),
+        id = t.dataset.prep.slice(0, i),
+        n = Number(t.dataset.prep.slice(i + 1));
+      if (data.prep[id]?.[n]) {
+        data.prep[id][n].done = t.checked;
+        persist();
+        const pill = t.closest('.panel')?.querySelector('.pill');
+        const arr = data.prep[id] || [];
+        if (pill) pill.textContent = arr.filter((x) => x.done).length + '/' + arr.length;
+      }
+    }
+    if (t.id === 'zodiac-select') {
+      store.raw('baumanka_fun_sign', t.value);
+      fun.sign = t.value;
+      renderPreservingPosition();
+    }
+    if (t.id === 'custom-accent' || t.id === 'custom-opacity') {
+      const c = readCustomTheme();
+      if (t.id === 'custom-accent' && /^#[0-9a-f]{6}$/i.test(t.value)) c.accent = t.value;
+      if (t.id === 'custom-opacity') c.opacity = Number(t.value);
+      saveCustomTheme(c);
+    }
+    if (t.id === 'wallpaper-file') {
+      const f = t.files?.[0];
+      if (f) {
+        if (!f.type.startsWith('image/') || f.size > 8e6) return toast('Выбери картинку до 8 МБ');
+        const img = new Image(),
+          url = URL.createObjectURL(f);
+        img.onload = () => {
+          const canvas = document.createElement('canvas'),
+            max = 1200,
+            scale = Math.min(1, max / Math.max(img.width, img.height));
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          URL.revokeObjectURL(url);
+          saveCustomTheme({ ...readCustomTheme(), wallpaper: canvas.toDataURL('image/jpeg', 0.72) });
+          toast('Фон сохранён');
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          toast('Не удалось открыть изображение');
+        };
+        img.src = url;
+      }
+    }
+    if (t.id === 'backup-file') restore(t.files?.[0]);
+    if (t.id === 'avatar-file') {
+      let file = t.files?.[0];
+      if (!file?.type.startsWith('image/')) return;
+      if (file.size > 15e6) return toast('Файл слишком большой');
+      let reader = new FileReader();
+      reader.onload = () => {
+        let img = new Image();
+        img.onload = () => {
+          let c = document.createElement('canvas');
+          c.width = c.height = 320;
+          let x = c.getContext('2d'),
+            side = Math.min(img.width, img.height);
+          x.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 320, 320);
+          data.avatar = c.toDataURL('image/jpeg', 0.8);
+          try {
+            persist();
+            render();
+            toast('Фото обновлено');
+          } catch {
+            toast('Не удалось сохранить фото');
+          }
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
+  });
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Tab' && ui.sheet) {
+      const fields = [...document.querySelectorAll('.sheet :is(button,input,textarea,select)')].filter(
+        (el) => !el.disabled && el.getClientRects().length,
+      );
+      if (
+        fields.length &&
+        ((ev.shiftKey && document.activeElement === fields[0]) ||
+          (!ev.shiftKey && document.activeElement === fields.at(-1)))
+      ) {
+        ev.preventDefault();
+        (ev.shiftKey ? fields.at(-1) : fields[0]).focus();
+      }
+    }
+    if (ev.key === 'Escape' && ui.sheet && allowDismiss()) {
+      ui.sheet = null;
+      renderSheet();
+    }
+    if (ev.key === 'Enter' && ev.target.matches?.('[role=button][data-action]'))
+      action(ev.target.dataset.action);
+  });
+  function ensureBack() {
+    if (!history.state?.bm && location.protocol !== 'file:') history.pushState({ bm: true }, '');
+  }
+  function allowDismiss() {
+    return !document.querySelector('#editor[data-dirty]') || confirm('Закрыть без сохранения изменений?');
+  }
+  window.addEventListener('popstate', () => {
+    const d = document.querySelector('dialog[open]');
+    if (d) d.close();
+    else if (ui.sheet) {
+      if (allowDismiss()) {
+        ui.sheet = null;
+        renderSheet();
+      }
+    } else goBack();
+    if (backStack.length || ui.sheet || (ui.page !== 'home' && ui.page !== 'study')) ensureBack();
+  });
+
+  function compactSettings() {
+    const p = compactPrefs();
+    return `<section class="panel bm34-settings"><h3>Компактность и интерфейс</h3><label>Органический виджет на главной <input type="checkbox" id="bm51-drop" ${read('bm51_drop', false) ? 'checked' : ''}></label><div class="bm34-segments">${[
+      ['compact', 'Компактно'],
+      ['normal', 'Обычно'],
+      ['large', 'Просторно'],
+    ]
+      .map(([k, v]) => `<button aria-pressed="${p.density === k}" data-action="density:${k}">${v}</button>`)
+      .join(
+        '',
+      )}</div><label>Скрывать пустые виджеты <input type="checkbox" id="bm34-empty" ${p.empty ? 'checked' : ''}></label><label>Плотность снега <input type="range" id="bm34-snow" min="0.5" max="2" step="0.5" value="${read('bm34_snow_density', 1)}"></label><button class="btn" data-action="bentoedit">Настроить сетку виджетов</button></section>`;
+  }
+  function compactAction(a) {
+    const [cmd, arg] = String(a || '').split(':');
+    if (cmd === 'themebackground') {
+      const on = !read('bm_theme_background', true);
+      put('bm_theme_background', on);
+      document.documentElement.dataset.backdrop = String(on);
+      const b = document.querySelector('[data-action=themebackground]');
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-checked', String(on));
+      return true;
+    }
+    if (cmd === 'density') {
+      put('bm34_ui', { ...compactPrefs(), density: arg });
+      renderPreservingPosition();
+      return true;
+    }
+    if (cmd === 'pin') {
+      ui.sheet = null;
+      const t = data.tasks.find((x) => String(x.id) === arg);
+      if (t) {
+        t.pinned = !t.pinned;
+        persist();
+        renderPreservingPosition();
+      }
+      return true;
+    }
+    if (cmd === 'undo34') {
+      if (previousTask && !data.tasks.some((t) => t.id === previousTask.id)) {
+        data.tasks.push(previousTask);
+        persist();
+        previousTask = null;
+        renderPreservingPosition();
+      }
+      document.getElementById('bm34-undo')?.remove();
+      return true;
+    }
+    if (cmd === 'sidebar34') {
+      const v = !read('bm34_sidebar', false);
+      put('bm34_sidebar', v);
+      document.documentElement.classList.toggle('bm34-sidebar', v);
+      const bar = document.querySelector('.bm34-tools');
+      bar.innerHTML = sidebarToggle();
+      bar.firstElementChild.focus({ preventScroll: true });
+      pureMenuSync();
+      return true;
+    }
+    return false;
+  }
+  function showUndo() {
+    document.getElementById('bm34-undo')?.remove();
+    const el = document.createElement('div');
+    el.id = 'bm34-undo';
+    el.innerHTML = 'Задание удалено <button data-action="undo34">Отменить</button>';
+    document.body.append(el);
+    setTimeout(() => el.remove(), 8000);
+  }
+  function sidebarToggle() {
+    const hidden = read('bm34_sidebar', false);
+    return `<button data-action="sidebar34" class="bm34-desktop-toggle" aria-controls="bm-desktop" aria-expanded="${!hidden}">☰ &nbsp;${hidden ? 'Показать меню' : 'Скрыть меню'}</button>`;
+  }
+  function compactDecorate(main) {
+    document.documentElement.classList.toggle('bm34-sidebar', read('bm34_sidebar', false));
+    const bar = document.createElement('div');
+    bar.className = 'bm34-tools';
+    bar.innerHTML = sidebarToggle();
+    main.prepend(bar);
+    const mobile = document.createElement('div');
+    mobile.className = 'pure-mobile-tools';
+    const mast = main.querySelector('.mast-brand');
+    if (mast) mast.prepend(mobile);
+    else main.prepend(mobile);
+    if (bentoEditMode && ui.page === 'home') {
+      main
+        .querySelector('.native-mast')
+        ?.insertAdjacentHTML('beforeend', '<button class="btn" data-action="bentoedit">Готово</button>');
+    }
+    decorateWidgets(main, '[data-bento-widget]');
+  }
+  function decorateWidgets(main, selector) {
+    const collapsed = read('bm34_collapsed', []),
+      sizes = read('bm34_sizes', {});
+    main.querySelectorAll(selector).forEach((w) => {
+      const id = w.dataset.bentoWidget;
+      if (
+        !bentoEditMode &&
+        compactPrefs().empty &&
+        ((id === 'tasks' && !data.tasks.some((t) => !done(t))) ||
+          (id === 'schedule' && !lessons(today()).length))
+      )
+        w.hidden = true;
+      if (bentoEditMode) {
+        const b = document.createElement('button');
+        b.setAttribute('aria-label', 'Изменить ширину');
+        b.textContent = sizes[id] === 'wide' ? '½' : '↔';
+        b.onclick = () => {
+          put('bm34_sizes', { ...sizes, [id]: sizes[id] === 'wide' ? 'auto' : 'wide' });
+          renderPreservingPosition();
+        };
+        w.querySelector('.bento-drag-handle')?.append(b);
+      } else {
+        w.classList.toggle('bm34-wide', sizes[id] === 'wide');
+        w.classList.toggle('bm34-collapsed', collapsed.includes(id));
+        const h = w.querySelector('.native-card-head,.native-live-title');
+        if (h && !h.querySelector('.bm34-fold')) {
+          const b = document.createElement('button');
+          b.className = 'bm34-fold';
+          b.textContent = collapsed.includes(id) ? '+' : '−';
+          b.setAttribute('aria-label', 'Свернуть или раскрыть');
+          b.onclick = () => {
+            put(
+              'bm34_collapsed',
+              collapsed.includes(id) ? collapsed.filter((x) => x !== id) : [...collapsed, id],
+            );
+            renderPreservingPosition();
+          };
+          h.append(b);
+        }
+      }
+    });
+  }
+  function openCompactSearch() {
+    ensureBack();
+    if (document.getElementById('bm34-search')) return;
+    const d = document.createElement('dialog');
+    d.id = 'bm34-search';
+    d.innerHTML =
+      '<form method="dialog"><button aria-label="Закрыть">×</button></form><input type="search" placeholder="Предмет, задание, вопрос…" aria-label="Поиск"><div class="bm34-results"></div>';
+    document.body.append(d);
+    const input = d.querySelector('input'),
+      out = d.querySelector('.bm34-results');
+    const entries = [
+      ...Object.entries(S).map(([k, v]) => [v, 'subjectpage:' + k]),
+      ...data.tasks.map((t) => [t.title, 'taskedit:' + t.id]),
+      ...data.exams.map((t) => [t.subject, 'examedit:' + t.id]),
+      ...examQuestions.map((q) => [q.title || q.question || q.text || 'Вопрос', 'qedit:' + q.id]),
+      ['Расписание', 'page:schedule'],
+      ['Контрольные', 'page:controls'],
+      ['Физкультура', 'page:pe'],
+      ['Настройки', 'page:settings'],
+    ];
+    const update = () => {
+      const q = input.value.toLowerCase().trim();
+      out.replaceChildren(
+        ...entries
+          .filter(([v]) => String(v).toLowerCase().includes(q))
+          .slice(0, 40)
+          .map(([v, a]) => {
+            const b = document.createElement('button');
+            b.textContent = v;
+            b.onclick = () => {
+              d.close();
+              action(a);
+            };
+            return b;
+          }),
+      );
+    };
+    input.oninput = update;
+    d.onclose = () => d.remove();
+    update();
+    d.showModal();
+    input.focus();
+  }
+  document.addEventListener('click', (ev) => {
+    if (ev.target.closest?.('#bm34-search-open')) openCompactSearch();
+  });
+  document.addEventListener('change', (ev) => {
+    if (ev.target.id === 'bm51-drop') {
+      put('bm51_drop', ev.target.checked);
+      document.documentElement.dataset.drop = String(ev.target.checked);
+    }
+    if (ev.target.id === 'bm34-empty') {
+      put('bm34_ui', { ...compactPrefs(), empty: ev.target.checked });
+      renderPreservingPosition();
+    }
+    if (ev.target.id === 'bm34-snow') {
+      put('bm34_snow_density', Number(ev.target.value));
+      document.getElementById('bm-snow')?.remove();
+      syncSnow();
+    }
+  });
+  document.addEventListener('keydown', (ev) => {
+    if (document.querySelector('dialog[open]')) return;
+    if (!ui.sheet && (ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') {
+      ev.preventDefault();
+      openCompactSearch();
+    }
+    if (!ui.sheet && ev.altKey && /^[1-5]$/.test(ev.key) && !ev.target.matches?.('input,textarea,select')) {
+      ev.preventDefault();
+      changePage(['home', 'schedule', 'tasks', 'study', 'profile'][Number(ev.key) - 1]);
+    }
+  });
+  (function initContentSwipe() {
+    let gesture = null;
+    const clear = () => {
+      gesture = null;
+    };
+    document.addEventListener(
+      'touchstart',
+      (ev) => {
+        clear();
+        if (
+          ev.touches.length !== 1 ||
+          ui.sheet ||
+          bentoEditMode ||
+          ev.target.closest(
+            'input,textarea,select,dialog,#nova-nav,.ws-subject-tabs,.ws-week-grid,.ws-segments,.ws-manage,.bento-drag-handle',
+          )
+        )
+          return;
+        const t = ev.touches[0];
+        if (
+          t.clientX < 22 ||
+          t.clientX > innerWidth - 22 ||
+          !ev.target.closest('.v2-task-row,.v2-schedule')
+        )
+          return;
+        gesture = {
+          x: t.clientX,
+          y: t.clientY,
+          task: ev.target.closest('.v2-task-row')?.dataset.lpId,
+          schedule: ev.target.closest('.ws-calendar')
+            ? 7
+            : scheduleView === 'day' && ev.target.closest('.v2-schedule')
+              ? 1
+              : 0,
+        };
+      },
+      { passive: true },
+    );
+    document.addEventListener(
+      'touchmove',
+      (ev) => {
+        if (gesture) {
+          if (ev.touches.length !== 1) return clear();
+          const touch = ev.touches[0],
+            x = Math.abs(touch.clientX - gesture.x),
+            y = Math.abs(touch.clientY - gesture.y);
+          if (!gesture.lock && Math.max(x, y) > 9) {
+            if (x <= y * 1.55) return clear();
+            gesture.lock = true;
+          }
+          if (y > 54 && y > x * 0.55) return clear();
+        }
+      },
+      { passive: true },
+    );
+    document.addEventListener('touchcancel', clear, { passive: true });
+    document.addEventListener(
+      'touchend',
+      (ev) => {
+        const g = gesture;
+        if (!g) return;
+        const t = ev.changedTouches[0],
+          dx = t.clientX - g.x,
+          dy = t.clientY - g.y;
+        clear();
+        if (ui.sheet || Math.abs(dx) < 62 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+
+        if (g.task) action((dx > 0 ? 'tasktoggle:' : 'taskedit:') + g.task);
+        else if (g.schedule) {
+          action('date:' + (dx > 0 ? -g.schedule : g.schedule));
+          const el = document.querySelector(g.schedule === 7 ? '.ws-calendar' : '.v2-timeline');
+          if (el && !matchMedia('(prefers-reduced-motion:reduce)').matches)
+            el.animate(
+              [
+                { opacity: 0.55, transform: `translateX(${dx > 0 ? -18 : 18}px)` },
+                { opacity: 1, transform: 'none' },
+              ],
+              { duration: 240, easing: 'ease-out' },
+            );
+        }
+      },
+      { passive: true },
+    );
+  })();
+  applyTheme(effectiveTheme());
+  render();
+  initSmartNav();
+  let lastDay = dateISO(today()),
+    lastMinute = -1,
+    weatherCheck = 0;
+  function tick() {
+    if (document.hidden) return;
+    const now = today(),
+      day = dateISO(now),
+      minute = now.getHours() * 60 + now.getMinutes();
+    if (lastDay !== day && !ui.sheet && !document.querySelector('dialog[open],form[data-dirty]')) {
+      if (dateISO(ui.date) === lastDay) {
+        ui.date = now;
+        ui.week = null;
+      }
+      lastDay = day;
+      lastMinute = -1;
+      if (
+        ['home', 'schedule', 'tasks', 'horoscope', 'calendar', 'controls'].includes(ui.page) ||
+        (ui.page === 'study' && ui.study === 'hub')
+      )
+        renderPreservingPosition();
+    }
+    if (lastMinute !== minute && !ui.sheet) {
+      lastMinute = minute;
+      refreshHomeStatus();
+      for (const node of document.querySelectorAll('[data-exam-distance]')) {
+        const x = data.exams.find((v) => String(v.id) === node.dataset.examDistance);
+        if (x) node.textContent = examDistance(x);
+      }
+      checkLessonNotifications();
+    }
+    if (ui.page === 'schedule' && scheduleView === 'day') updateLiveTimeline();
+    if (focusRunning) focusTick();
+    if (Date.now() - weatherCheck >= 20 * 60000) {
+      weatherCheck = Date.now();
+      weather();
+    }
+  }
+  tick();
+  setInterval(tick, 1000);
+  window.addEventListener('resize', () => {
+    if (ui.page === 'schedule') requestAnimationFrame(updateLiveTimeline);
+  });
+  window.addEventListener('online', () => {
+    weatherCheck = 0;
+    tick();
+  });
+  document.addEventListener('visibilitychange', () => {
+    document.documentElement.classList.toggle('sleep', document.hidden);
+    tick();
+  });
+  matchMedia('(prefers-reduced-motion:reduce)').addEventListener('change', syncSnow);
+  matchMedia('(prefers-color-scheme:light)').addEventListener('change', () => {
+    if (effectiveTheme() === 'system') applyTheme('system');
+  });
+
+  // v18: smart mobile tab bar. Ignore micro-scroll, keyboard resizing and desktop sidebar.
+  function navDecision(state, y, max, blocked) {
+    y = Math.max(0, Math.min(y, max));
+    const delta = y - state.y;
+    if (blocked || y < 36 || y >= max - 2) return { y, down: 0, hidden: false };
+    const down = delta < 0 ? Math.min(0, state.down) + delta : Math.max(0, state.down) + delta;
+    return { y, down, hidden: down >= 82 || (state.hidden && down > -12) };
+  }
+
+  function initSmartNav() {
+    const root = document.documentElement,
+      mq = matchMedia('(max-width:959px)');
+    const scroller = pageScroller;
+    let state = { y: 0, down: 0, hidden: false };
+    const blocked = () =>
+      !mq.matches ||
+      document.hidden ||
+      !!ui.sheet ||
+      !!document.activeElement?.matches('input,textarea,select,[contenteditable=true]') ||
+      !!document.querySelector('.nav-dragging,.dock-quick,dialog[open]');
+    const apply = () => {
+      root.classList.toggle('nav-hidden', state.hidden);
+      for (const el of document.querySelectorAll('#nova-nav .nav,#nova-nav .dock-plus'))
+        el.inert = state.hidden;
+      const h = document.querySelector('.dock-handle');
+      if (h) h.tabIndex = state.hidden ? 0 : -1;
+    };
+    const reset = () => {
+      state = { y: Math.max(0, scroller().scrollTop), down: 0, hidden: false };
+      apply();
+    };
+    let pending = false;
+    const scroll = (e) => {
+      const el = scroller();
+      if (e.target !== el || !mq.matches) return;
+      if (pending) return;
+      pending = true;
+      requestAnimationFrame(() => {
+        pending = false;
+        const oldHidden = state.hidden;
+        state = navDecision(state, el.scrollTop, Math.max(0, el.scrollHeight - el.clientHeight), blocked());
+        if (state.hidden !== oldHidden) apply();
+      });
+    };
+    window.addEventListener('scroll', scroll, { passive: true, capture: true });
+    for (const event of ['pageshow', 'orientationchange', 'focusin', 'baumanka:navigation'])
+      window.addEventListener(event, reset, { passive: true });
+    document.addEventListener('visibilitychange', reset);
+    mq.addEventListener?.('change', reset);
+    reset();
+  }
+
+  // v19.0.6: iOS-friendly press-and-slide navigation with pointer capture.
+  (function initDragNavigation() {
+    let pages = dockPages();
+    let gesture = null,
+      suppressClickUntil = 0;
+    const indexAt = (bar, x) => {
+      const r = gesture?.bounds || bar.getBoundingClientRect();
+      return Math.max(0, Math.min(3, Math.floor(((x - r.left - 5) / (r.width - 10)) * 4)));
+    };
+    const visual = (bar, x) => {
+      const r = gesture?.bounds || bar.getBoundingClientRect(),
+        slot = (r.width - 10) / 4;
+      const pill = bar.querySelector('.nav-indicator');
+      if (!pill) return;
+      // Pill has 3px internal margins: it never crosses either rounded edge.
+      const offset = Math.max(0, Math.min(slot * 3, x - r.left - 5 - slot / 2));
+      pill.style.transform = `translateX(${offset}px)`;
+      const index = indexAt(bar, x);
+      bar
+        .querySelectorAll('button[data-action^="dock:"]')
+        .forEach((b, i) => b.classList.toggle('drag-hover', i === index));
+    };
+    const snap = (bar, index) => {
+      const pill = bar.querySelector('.nav-indicator');
+      if (pill) pill.style.transform = `translateX(${index * 100}%)`;
+    };
+    document.addEventListener(
+      'pointerdown',
+      (ev) => {
+        const button =
+          ev.target instanceof Element
+            ? ev.target.closest('#nova-nav .nav button[data-action^="dock:"]')
+            : null;
+        if (gesture || !button || ev.button !== 0 || matchMedia('(min-width:960px)').matches) return;
+        const bar = button.closest('.nav');
+        pages = dockPages();
+        gesture = {
+          bounds: bar.getBoundingClientRect(),
+          id: ev.pointerId,
+          button,
+          bar,
+          x: ev.clientX,
+          y: ev.clientY,
+          initial: dockIndex(),
+          moved: false,
+        };
+        try {
+          button.setPointerCapture(ev.pointerId);
+        } catch (_) {
+          /* Safari may refuse capture */
+        }
+        document.documentElement.classList.remove('nav-hidden');
+      },
+      { passive: true },
+    );
+    document.addEventListener(
+      'pointermove',
+      (ev) => {
+        const g = gesture;
+        if (!g || ev.pointerId !== g.id) return;
+        if (Math.abs(ev.clientX - g.x) > 5) g.moved = true;
+        if (ev.cancelable) ev.preventDefault();
+        if (g.moved) {
+          g.bar.classList.add('nav-dragging');
+          visual(g.bar, ev.clientX);
+        }
+      },
+      { passive: false },
+    );
+    const finish = (ev, cancelled) => {
+      const g = gesture;
+      if (!g || ev.pointerId !== g.id) return;
+      gesture = null;
+      const index = cancelled
+        ? Math.max(0, g.initial)
+        : g.moved
+          ? indexAt(g.bar, ev.clientX)
+          : pages.indexOf(g.button.dataset.action.slice(5));
+      g.bar.classList.remove('nav-dragging');
+      g.bar.querySelectorAll('.drag-hover').forEach((b) => b.classList.remove('drag-hover'));
+      snap(g.bar, index);
+      // Suppress the synthetic click after touch release; navigate exactly once.
+      suppressClickUntil = performance.now() + 650;
+      if (!cancelled) {
+        dockRoute(pages[index]);
+        document.querySelector('.dock-quick')?.remove();
+      } else if (cancelled) snap(g.bar, g.initial);
+      try {
+        if (g.button.hasPointerCapture(ev.pointerId)) g.button.releasePointerCapture(ev.pointerId);
+      } catch (_) {}
+    };
+    document.addEventListener('pointerup', (ev) => finish(ev, false));
+    document.addEventListener('pointercancel', (ev) => finish(ev, true));
+    document.addEventListener('lostpointercapture', (ev) => finish(ev, true));
+    document.addEventListener(
+      'click',
+      (ev) => {
+        if (
+          ev.detail !== 0 &&
+          performance.now() < suppressClickUntil &&
+          ev.target instanceof Element &&
+          ev.target.closest('#nova-nav .nav')
+        ) {
+          ev.preventDefault();
+          ev.stopImmediatePropagation();
+        }
+      },
+      true,
+    );
+  })();
+
+  (function initBentoDragging() {
+    let dragging = null,
+      pressTimer = null,
+      origin = null,
+      activePointer = null,
+      ignoreClick = false;
+    const widgetOf = (t) => (t instanceof Element ? t.closest('[data-bento-widget]') : null);
+    const reset = () => {
+      clearTimeout(pressTimer);
+      pressTimer = null;
+      document
+        .querySelectorAll('.bento-dragging,.bento-drop-target')
+        .forEach((x) => x.classList.remove('bento-dragging', 'bento-drop-target'));
+      dragging = null;
+      origin = null;
+      activePointer = null;
+    };
+    document.addEventListener('dragstart', (ev) => {
+      const w = widgetOf(ev.target);
+      if (!bentoEditMode || !w) {
+        if (w) ev.preventDefault();
+        return;
+      }
+      dragging = w.dataset.bentoWidget;
+      w.classList.add('bento-dragging');
+      ev.dataTransfer.effectAllowed = 'move';
+      ev.dataTransfer.setData('text/plain', dragging);
+    });
+    document.addEventListener('dragover', (ev) => {
+      const w = widgetOf(ev.target);
+      if (!bentoEditMode || !dragging || !w) return;
+      ev.preventDefault();
+      document
+        .querySelectorAll('.bento-drop-target')
+        .forEach((x) => x.classList.remove('bento-drop-target'));
+      if (w.dataset.bentoWidget !== dragging) w.classList.add('bento-drop-target');
+    });
+    document.addEventListener('drop', (ev) => {
+      const w = widgetOf(ev.target);
+      if (!bentoEditMode || !dragging || !w) return;
+      ev.preventDefault();
+      const from = dragging,
+        to = w.dataset.bentoWidget;
+      reset();
+      ignoreClick = true;
+      bentoMove(from, to);
+    });
+    document.addEventListener('dragend', reset);
+    document.addEventListener(
+      'pointerdown',
+      (ev) => {
+        if (ev.target.closest?.('button') || !bentoEditMode || ev.pointerType === 'mouse' || !ev.isPrimary)
+          return;
+        const handle = ev.target instanceof Element ? ev.target.closest('.bento-drag-handle') : null;
+        if (!handle) return;
+        const w = widgetOf(handle);
+        if (!w) return;
+        origin = { x: ev.clientX, y: ev.clientY, id: w.dataset.bentoWidget };
+        activePointer = ev.pointerId;
+        pressTimer = setTimeout(() => {
+          dragging = origin?.id || null;
+          w.classList.add('bento-dragging');
+          if (navigator.vibrate) navigator.vibrate(15);
+        }, 230);
+      },
+      { passive: true },
+    );
+    document.addEventListener(
+      'pointermove',
+      (ev) => {
+        if (ev.pointerId !== activePointer || !origin) return;
+        if (!dragging) {
+          if (Math.hypot(ev.clientX - origin.x, ev.clientY - origin.y) > 12) reset();
+          return;
+        }
+        ev.preventDefault();
+        const w = widgetOf(document.elementFromPoint(ev.clientX, ev.clientY));
+        document
+          .querySelectorAll('.bento-drop-target')
+          .forEach((x) => x.classList.remove('bento-drop-target'));
+        if (w && w.dataset.bentoWidget !== dragging) w.classList.add('bento-drop-target');
+      },
+      { passive: false },
+    );
+    document.addEventListener('pointerup', (ev) => {
+      if (ev.pointerId !== activePointer) return;
+      const from = dragging,
+        to = widgetOf(document.elementFromPoint(ev.clientX, ev.clientY))?.dataset.bentoWidget;
+      reset();
+      if (from) {
+        ignoreClick = true;
+        setTimeout(() => (ignoreClick = false), 350);
+        if (to) bentoMove(from, to);
+      }
+    });
+    document.addEventListener('pointercancel', reset);
+    document.addEventListener(
+      'click',
+      (ev) => {
+        if (ignoreClick) {
+          ignoreClick = false;
+          ev.preventDefault();
+          ev.stopImmediatePropagation();
+        }
+      },
+      true,
+    );
+    document.addEventListener('keydown', (ev) => {
+      if (!bentoEditMode || !ev.target?.classList?.contains('bento-drag-handle')) return;
+      const w = widgetOf(ev.target),
+        a = bentoOrder(),
+        i = a.indexOf(w?.dataset.bentoWidget);
+      if (ev.key === 'ArrowUp' && i > 0) {
+        ev.preventDefault();
+        bentoMove(a[i], a[i - 1]);
+      }
+      if (ev.key === 'ArrowDown' && i < a.length - 1) {
+        ev.preventDefault();
+        bentoMove(a[i], a[i + 1]);
+      }
+    });
+  })();
+
+  // v3.3: Long-press & right-click quick actions on lessons and tasks
+  (function initLongPressActions() {
+    let timer = null,
+      startX = 0,
+      startY = 0;
+    const openMenu = (el) => {
+      if (!el?.isConnected || ui.sheet || bentoEditMode) return;
+      const type = el.dataset.lpType,
+        id = el.dataset.lpId;
+      if (!type || !id) return;
+      if (navigator.vibrate) navigator.vibrate(15);
+      ui.sheet = `quickmenu|${type}:${id}`;
+      renderSheet();
+    };
+    document.addEventListener(
+      'pointerdown',
+      (ev) => {
+        if (ev.button !== 0) return;
+        const el = ev.target instanceof Element ? ev.target.closest('[data-lp-type]') : null;
+        if (!el || ev.target.closest('button.native-task-check,button.v2-check,button.v2-edit')) return;
+        startX = ev.clientX;
+        startY = ev.clientY;
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          timer = null;
+          openMenu(el);
+        }, 480);
+      },
+      { passive: true },
+    );
+    document.addEventListener(
+      'pointermove',
+      (ev) => {
+        if (timer && Math.hypot(ev.clientX - startX, ev.clientY - startY) > 10) {
+          clearTimeout(timer);
+          timer = null;
+        }
+      },
+      { passive: true },
+    );
+    const cancel = () => {
+      clearTimeout(timer);
+      timer = null;
+    };
+    document.addEventListener('pointerup', cancel, { passive: true });
+    document.addEventListener('pointercancel', cancel, { passive: true });
+    document.addEventListener('contextmenu', (ev) => {
+      const el = ev.target instanceof Element ? ev.target.closest('[data-lp-type]') : null;
+      if (!el) return;
+      ev.preventDefault();
+      openMenu(el);
+    });
+  })();
 })();
