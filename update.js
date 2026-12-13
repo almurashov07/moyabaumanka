@@ -15,9 +15,7 @@
     note.innerHTML = '<span>Доступно обновление</span><button>Обновить</button><button>Позже</button>';
     note.lastChild.onclick = () => note.remove();
     note.querySelector('button').onclick = () => {
-      if (
-        document.querySelector('dialog[open],.sheet,form[data-dirty],.bento-editing,html[data-focusing]')
-      ) {
+      if (document.querySelector('dialog[open],.sheet,form[data-dirty],.bento-editing,html[data-focusing]')) {
         note.firstChild.textContent = 'Сначала заверши редактирование или таймер';
         return;
       }
@@ -50,8 +48,14 @@
     if (navigator.onLine && !sw.controller) {
       const msg = document.createElement('p');
       msg.className = 'release-alert';
-      msg.textContent = 'Автономный режим недоступен. Проверь подключение.';
-      document.body.append(msg);
+      msg.id = 'offline-warning';
+      msg.setAttribute('role', 'status');
+      msg.textContent = 'Не удалось включить работу без сети.';
+      const dismiss = document.createElement('button');
+      dismiss.textContent = 'Закрыть';
+      dismiss.onclick = () => msg.remove();
+      msg.append(dismiss);
+      document.getElementById('page-scroll')?.prepend(msg);
     }
   }
 })();

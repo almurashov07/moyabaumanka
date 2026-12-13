@@ -1369,11 +1369,6 @@ html[data-newyear='true'] .mast-brand small:after {
     padding-bottom: 24px;
   }
 }
-@media (max-width: 959px) and (display-mode: standalone) {
-  body::before {
-    display: none !important;
-  }
-}
 
 /* 6.2 Timeline Glass / Soft Line */
 .ws-schedule .v2-timeline {

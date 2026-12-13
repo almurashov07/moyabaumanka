@@ -51,7 +51,7 @@
     }
     document.body.appendChild(layer);
   }
-  const APP_VERSION = '7.1';
+  const APP_VERSION = '7.2';
   const seed = window.BAUMAN_SEED,
     S = seed.subjects,
     keys = [
@@ -419,7 +419,7 @@
     taps: Math.max(0, Number(read('baumanka_fun_hamster_taps', '0'))),
     sign: localStorage.getItem('baumanka_fun_sign') || 'Овен',
   };
-  let taskView = { query: '', tools: false, tab: 'active', subject: 'all', sort: 'date' };
+  let taskView = { period: 'any', query: '', tools: false, tab: 'active', subject: 'all', sort: 'date' };
   let notes = read('baumanka_notes_v19', []);
   if (!Array.isArray(notes)) notes = [];
   let focus = read('baumanka_focus_v19', { sessions: [], duration: 25 });
@@ -447,6 +447,17 @@
     weatherCode: null,
   };
   const icons = {
+    question:
+      '<path d="M7 19H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-7l-4 3v-3"/><path d="M9.8 9a2.3 2.3 0 1 1 3.5 2c-.9.5-1.3.8-1.3 1.7M12 15.6v.1"/>',
+    notes: '<path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10l-6 6H6a2 2 0 0 1-2-2zM14 21v-6h6M8 8h8M8 12h5"/>',
+    activity: '<path d="M2 12h5l3-9 4.5 18 2.8-9H22"/>',
+    compass: '<path d="M12 3v2M5 21l6-15h2l6 15M4 11a11 11 0 0 0 16 0M12 15v2"/>',
+    library: '<path d="M4 4v16M8 4v16M12 4v16M16 5l4 14M3 8h2M7 16h2M11 8h2"/>',
+    upRight: '<path d="M5 19 19 5M6 5h13v13"/>',
+    pin: '<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/>',
+    right: '<path d="m9 6 6 6-6 6"/>',
+    rail: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/>',
+    snow: '<path d="M12 2v20M3 7l18 10M3 17 21 7M9 4l3 3 3-3M9 20l3-3 3 3M3 11l4-1-1-4M18 18l-1-4 4-1M6 18l1-4-4-1M18 6l-1 4 4 1"/>',
     bell: '<path d="M4 17h16c-2-2-2-4-2-7a6 6 0 0 0-12 0c0 3 0 5-2 7ZM10 20a2 2 0 0 0 4 0"/>',
     search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',
     home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
@@ -512,12 +523,13 @@
   const parity = (d) => ((Math.floor(daysBetween(dateISO(d), '2026-11-09') / 7) % 2) + 2) % 2;
 
   const baseLessons = (d, p = ui.week ?? parity(d)) => {
-    const wd = d.getDay();
+    const wd = d.getDay(),
+      iso = dateISO(d);
     let arr = (seed.schedule[wd] || {})[p] || [];
     const extra = customLessons.filter((x) => x.day === wd && x.parity === p);
     return [...arr, ...extra]
       .map((x, i) => {
-        let c = x.id ? null : data.changes.find((z) => z.date === dateISO(d) && Number(z.index) === i);
+        let c = x.id ? null : data.changes.find((z) => z.date === iso && Number(z.index) === i);
         const slot = x.id ? 'custom:' + x.id : 'base:' + wd + ':' + p + ':' + i;
         const item = { ...x, _slot: slot };
         return c?.mode === 'cancel'
@@ -537,8 +549,8 @@
   };
 
   // Smart Campus: append-only scheduling rules; original schedule and historical entries are preserved.
-  const lessons = (d, p = parity(d)) =>
-    smartEffective(baseLessons(d, p), read('bm52_rules', []), dateISO(d), d.getDay(), p);
+  const lessons = (d, p = parity(d), rules = read('bm52_rules', [])) =>
+    smartEffective(baseLessons(d, p), rules, dateISO(d), d.getDay(), p);
 
   const activeLesson = () => {
     let d = today(),
@@ -615,24 +627,28 @@
       ['softStudy', 'Обзор', 'page:study'],
       ['chart', 'Успеваемость', 'study:scores'],
       ['study', 'Сессия', 'study:exams'],
-      ['book', 'Вопросы к экзам.', 'study:questions'],
+      ['question', 'Вопросы к экзам.', 'study:questions'],
       ['tasks', 'Календарь РК/КР', 'page:controls'],
-      ['book', 'Предметы', 'study:subjects'],
-      ['book', 'Заметки', 'study:notes'],
+      ['library', 'Предметы', 'study:subjects'],
+      ['notes', 'Заметки', 'study:notes'],
       ['clock', 'Фокус-таймер', 'study:focus'],
-      ['clock', 'Физкультура', 'page:pe'],
-      ['book', 'Начерталка', 'nachert'],
+      ['activity', 'Физкультура', 'page:pe'],
+      ['compass', 'Начерталка', 'nachert'],
     ];
     const extraItems = [
-      ['sun', 'Отдых', 'page:fun'],
+      ['game', 'Отдых', 'page:fun'],
       ['profile', 'Профиль', 'page:profile'],
     ];
     const renderItem = ([icon, label, act]) => {
       const sel =
         (act === 'page:' + ui.page && (ui.page !== 'study' || ui.study === 'hub')) ||
         (ui.page === 'study' && act === 'study:' + ui.study) ||
-        (act === 'nachert' && ui.page === 'nachert');
-      return `<button aria-label="${label}" title="${label}" class="${sel ? 'selected' : ''}" data-action="${act}">${I(icon, 19)}<span>${label}</span></button>`;
+        (act === 'nachert' && ui.page === 'nachert') ||
+        (act === 'page:profile' && ui.page === 'settings') ||
+        (act === 'page:fun' && ['hamster', 'horoscope', 'wardrobe'].includes(ui.page)) ||
+        (act === 'study:subjects' && ui.page === 'subjectDetail') ||
+        (act === 'study:exams' && ui.page === 'study' && ui.study === 'prep');
+      return `<button ${sel ? 'aria-current="page"' : ''} aria-label="${label}" title="${label}" class="${sel ? 'selected' : ''}" data-action="${act}">${I(icon, 19)}<span>${label}</span></button>`;
     };
     const curTheme = effectiveTheme();
     const isLight = ['light', 'sand'].includes(curTheme);
@@ -668,7 +684,7 @@
   function pePage() {
     return `<div class="page"><h2>Физкультура</h2><div class="panel form-grid"><label>Посещения<input class="input" type="number" min="0" data-pe="visits" value="${Number(data.pe.visits) || 0}"></label><label>Баллы<input class="input" type="number" min="0" data-pe="points" value="${Number(data.pe.points) || 0}"></label></div></div>`;
   }
-  const bentoWidgetIds = ['live', 'schedule', 'tasks', 'stats', 'weather', 'shortcuts'];
+  const bentoWidgetIds = ['live', 'stats', 'schedule', 'tasks', 'weather', 'shortcuts'];
   const bentoLayoutKey = 'baumanka_bento_layout_v223';
   let bentoEditMode = false;
   function bentoOrder() {
@@ -720,7 +736,7 @@
         const title = {
           stats: 'Показатели',
           live: 'Текущая пара',
-          weather: 'Погода и следующая пара',
+          weather: 'Погода и календари',
           tasks: 'Задания',
           schedule: 'Расписание',
           shortcuts: 'Быстрый доступ',
@@ -759,13 +775,81 @@
   }
   function refreshGreeting() {
     const node = document.getElementById('greeting');
-    if (node) node.textContent = greeting(today());
+    if (node) {
+      const text = greeting(today());
+      if (node.textContent !== text) node.textContent = text;
+    }
   }
   window.addEventListener('offline', refreshGreeting);
   window.addEventListener('online', refreshGreeting);
+  function sessionHero(x) {
+    return `<section class="moment session-hero" data-exam="${e(x?.id ?? '')}">
+        <div class="native-live-title"><span>Ближайший экзамен</span></div>
+        <button class="moment-copy" data-action="${x ? 'examedit:' + e(x.id) : 'study:exams'}">
+          <h3>${x ? e(x.subject) : 'Нет предстоящих экзаменов'}</h3>
+          <p>${x ? [dmy(x.date), x.time, x.room].filter(Boolean).map(e).join(' · ') : 'Открыть список сессии'}</p>
+        </button>
+        ${x ? `<div class="moment-time"><strong data-exam-distance="${e(x.id)}">${examDistance(x)}</strong></div>` : ''}
+      </section>`;
+  }
+  function nearestExam(exams, now) {
+    return (
+      exams.find((x) => examUpcoming(x, now) && /экзамен/i.test(x.type)) ||
+      exams.find((x) => !x.date && x.status !== 'Сдан' && /экзамен/i.test(x.type))
+    );
+  }
+  function sessionHome(now) {
+    const exams = [...data.exams].sort(byDate);
+    const learned = examQuestions.filter((q) => q.done).length;
+    const topics = Object.values(data.prep)
+      .flat()
+      .filter((x) => x.done).length;
+    return `<div class="page bento-home native-dashboard panorama session-home">
+      ${holidayGarland()}
+      <header class="native-mast panorama-head">
+        <div class="mast-brand"><button class="native-profile" data-action="page:profile" aria-label="Профиль">${avatar()}</button><button class="hello" data-action="page:profile"><span id="greeting">${greeting(now)}</span><strong>${e(data.name)}</strong></button></div>
+        <div class="mast-actions"><button class="icon-btn" id="bm34-search-open" aria-label="Поиск">${I('search', 20)}</button></div>
+        <div class="daily-date"><h2>Сессия</h2><button class="btn" data-action="exammode">Обычный режим</button></div>
+        <div class="daily-captions"><span>${e(weekday(now))}</span></div>
+      </header>
+      ${sessionHero(nearestExam(exams, now))}
+      <section class="duo">${tile('study:questions', 'Вопросы', learned, 'из ' + examQuestions.length + ' выучено', 2)}${tile('study:prep', 'Подготовка', topics, 'тем повторено', 3)}</section>
+      <section class="agenda">
+        <div class="native-card-head"><h3>График сессии</h3><button data-action="study:exams" aria-label="Все экзамены">${I('upRight', 20)}</button></div>
+        <div class="native-schedule-list">${
+          exams
+            .map(
+              (
+                x,
+              ) => `<button class="agenda-row" style="--course:var(--accent)" data-action="examedit:${e(x.id)}">
+          <time>${x.date ? e(dmy(x.date)) : 'Без даты'}<small>${e(x.time || '—')}</small></time>
+          <span><strong>${e(x.subject)}</strong><small>${[x.type, x.room, x.status].filter(Boolean).map(e).join(' · ')}</small></span>${I('right', 17)}
+        </button>`,
+            )
+            .join('') || '<p class="quiet">Список пуст</p>'
+        }</div>
+      </section>
+      <section class="agenda to-do">
+        <div class="native-card-head"><h3>База вопросов</h3><button data-action="sheet:question" aria-label="Добавить вопрос">${I('plus', 18)}</button><button data-action="study:questions" aria-label="Все вопросы">${I('upRight', 18)}</button></div>
+        <div class="native-task-list">${
+          examQuestions
+            .slice(0, 5)
+            .map(
+              (q) =>
+                `<div class="todo-line"><button aria-label="Выучено" aria-pressed="${!!q.done}" class="tick-box" data-action="qtoggle:${e(q.id)}">${q.done ? '✓' : ''}</button><button data-action="qedit:${e(q.id)}"><strong>${e(q.text)}</strong><small>${e(S[q.sub] || q.sub)}</small></button></div>`,
+            )
+            .join('') || '<p class="quiet">Добавь первый вопрос к экзамену</p>'
+        }</div>
+        ${directory('page:controls', 'Контрольные мероприятия', 'Экзаменов и зачётов · ' + exams.length, 'calendar')}
+      </section>
+      ${holidayBanner()}
+    </div>`;
+  }
+
   function home() {
-    const now = today(),
-      a = activeLesson(),
+    const now = today();
+    if (isExamMode()) return sessionHome(now);
+    const a = activeLesson(),
       l = a.lesson,
       all = lessons(now, parity(now)),
       n = a.n;
@@ -808,98 +892,150 @@
       countdownText = fmtDelta(d);
       countdownSub = 'до начала';
     }
-    if (isExamMode()) {
-      const sortedExams = [...data.exams].sort(byDate);
-      const nextExam =
-        sortedExams.find((x) => examUpcoming(x, now) && /экзамен/i.test(x.type)) ||
-        sortedExams.find((x) => !x.date && x.status !== 'Сдан' && /экзамен/i.test(x.type));
-      const daysTo = nextExam?.date ? daysBetween(nextExam.date, dateISO(now)) : null;
-      const learnedQ = examQuestions.filter((q) => q.done).length;
-      return `<div class="page live-dashboard bento-home native-dashboard exam-mode-home">
-    <header class="native-mast"><div><span class="native-date">ЭКЗАМЕНАЦИОННЫЙ РЕЖИМ · ${e(now.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }))}</span><h2>Сессия</h2></div><div class="native-mast-actions"><button class="native-season-pill" data-action="exammode">Обычный режим</button><button class="native-profile" data-action="page:profile" aria-label="Профиль">${data.avatar ? `<img src="${e(data.avatar)}" alt="">` : I('user', 21)}</button></div></header>
-    <section class="ld-live-card native-live"><div class="native-live-title"><span class="native-live-dot"></span><span>Ближайший экзамен</span><span class="native-fraction">${sortedExams.length} в сессии</span></div><div class="native-live-main"><div class="native-subject"><h3>${nextExam ? e(nextExam.subject) : 'Нет предстоящих экзаменов'}</h3><p>${nextExam ? `${e(nextExam.type || 'Экзамен')} · ${dmy(nextExam.date)} ${e(nextExam.time || '')} ${nextExam.room ? '· ' + e(nextExam.room) : ''}` : 'Добавь даты в разделе «Сессия»'}</p></div><div class="native-timer"><strong>${daysTo !== null ? examDistance(nextExam) : '—'}</strong><small>${daysTo !== null ? 'до экзамена' : 'нет даты'}</small></div></div></section>
-    <section class="ld-stats native-stats"><button class="ld-stat" data-action="study:questions">${I('book', 23)}<strong>${learnedQ}/${examQuestions.length}</strong><span>вопросов<br>выучено</span></button><button class="ld-stat" data-action="study:prep">${I('tasks', 23)}<strong>${
-      Object.values(data.prep)
-        .flat()
-        .filter((x) => x.done).length
-    }</strong><span>тем<br>повторено</span></button><button class="ld-stat" data-action="page:controls">${I('schedule', 23)}<strong>${sortedExams.length}</strong><span>экзаменов<br>и зачётов</span></button></section>
-    <section class="ld-schedule-card native-schedule"><div class="native-card-head"><h3>График сессии</h3><button data-action="study:exams" aria-label="Все экзамены">${I('arrow', 20)}</button></div><div class="native-schedule-list">${sortedExams.map((x) => `<button class="native-schedule-row" data-action="examedit:${e(x.id)}"><time>${dmy(x.date)}</time><span>${e(x.subject)}</span><span class="native-row-state">${e(x.time || '—')}</span></button>`).join('') || '<p class="native-empty">Список пуст</p>'}</div></section>
-    <section class="ld-task-card native-tasks"><div class="native-card-head"><h3>База вопросов</h3><div class="native-head-actions"><button data-action="sheet:question" aria-label="Добавить вопрос">${I('plus', 18)}</button><button data-action="study:questions" aria-label="Все вопросы">${I('arrow', 18)}</button></div></div><div class="native-task-list">${
-      examQuestions
-        .slice(0, 5)
-        .map(
-          (q) =>
-            `<div class="native-task-row native-task-item"><button type="button" aria-label="Изменить статус вопроса" class="native-checkbox native-task-check ${q.done ? 'is-checked' : ''}" data-action="qtoggle:${e(q.id)}">${q.done ? '✓' : ''}</button><button type="button" class="native-task-open" data-action="qedit:${e(q.id)}"><strong>${e(q.text)}</strong><small>${e(S[q.sub] || q.sub)}</small></button></div>`,
-        )
-        .join('') || '<p class="native-empty">Добавь первые экзаменационные вопросы</p>'
-    }</div></section>
-   </div>`;
-    }
     const showW = (id) => !hiddenWidgets.includes(id) || bentoEditMode;
-    return `<div class="page live-dashboard bento-home native-dashboard" data-phase="${e((l?.start || '') + stateText)}">${holidayGarland()}
-  <header class="native-mast"><div class="mast-brand"><button class="hello" data-action="page:profile"><span id="greeting">${greeting(now)}</span><strong>${e(data.name)}</strong></button></div><div class="mast-actions"><button class="icon-btn" id="bm34-search-open" aria-label="Поиск">${I('search', 19)}</button><button class="icon-btn" data-action="togglenotify" aria-label="Уведомления о парах" aria-pressed="${isNotifyOn()}">${I('bell')}</button><button class="native-profile" data-action="page:profile" aria-label="Профиль">${data.avatar ? `<img src="${e(data.avatar)}" alt="">` : I('study')}</button></div><div class="date-block"><h2>${e(now.toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'long' }))}</h2><button data-action="page:schedule" title="Открыть расписание">${week === 'Числитель' ? 'ЧС' : 'ЗН'}</button><span> · </span><button data-action="exammode" title="Открыть экзаменационный режим">${now.getMonth() >= 8 || now.getMonth() === 0 ? '1' : '2'} семестр</button></div><div class="mast-weather" title="${e(ui.weather)}">${I('cloud', 20)}<span id="nova-weather">${e(weatherShort())}</span></div></header>
-${
-  showW('live')
-    ? `<section class="native-live ${l ? '' : 'day-off'}" data-bento-widget="live" style="--course:${l ? subColor(l.sub) : 'var(--accent)'}" data-lesson="${l ? e(l.start + l.sub) : ''}">
- <svg aria-hidden="true" focusable="false" class="aura-ribbon" viewBox="0 0 200 240" fill="none">
- <defs>
- <linearGradient id="silk" x1="0" y1="0" x2="0.8" y2="1"><stop stop-color="var(--petal)"/><stop offset=".48" stop-color="var(--flare)"/><stop offset="1" stop-color="var(--shade)"/></linearGradient>
- <linearGradient id="turn" x1=".85" y1="0" x2=".28" y2="1"><stop stop-color="var(--shade)"/><stop offset=".52" stop-color="var(--flare)"/><stop offset="1" stop-color="var(--petal)"/></linearGradient>
- <linearGradient id="fold" x1=".12" y1="1" x2=".85" y2=".1"><stop stop-color="var(--shade)"/><stop offset=".5" stop-color="var(--petal)"/><stop offset="1" stop-color="var(--sun)"/></linearGradient>
- </defs>
- <g stroke-width="57"><path stroke="url(#silk)" d="M66 -42 C190 -15 184 92 90 114"/><path stroke="url(#turn)" d="M90 114 C-12 139 46 253 114 181 S221 135 214 270"/><path stroke="url(#fold)" d="M94 -38 C-23 45 100 118 233 35"/></g></svg><div class="native-live-title" id="nova-lesson-state">${stateText}</div>
- <button class="native-subject" data-action="${liveAction}"><h3>${l ? e(S[l.sub] || l.sub) : all.length ? 'На сегодня всё' : 'Свободный день'}</h3>
- <p>${l ? `${e(l.start)} – ${e(l.end)} · ${room}` : e(freeCaption(now))}</p></button>
- ${
-   l
-     ? `<div class="orb-bottom"><strong id="nova-lesson-countdown">${countdownText}</strong><small class="hub-timer-caption">${countdownSub}</small></div>
- <div class="native-progress" ${!a.current && !a.isBreak ? 'hidden' : ''}><i id="nova-lesson-progress" style="width:${progress}%"></i></div>`
-     : ''
- }
- ${todayTasks.length ? `<button class="orb-due" data-action="page:tasks">Сегодня сдать · ${todayTasks.length}</button>` : ''}</section>`
-    : ''
-}
-  ${showW('stats') ? `<section class="ld-stats native-stats ${hiddenWidgets.includes('stats') ? 'is-widget-hidden' : ''}" data-bento-widget="stats"><button class="ld-stat" data-action="page:schedule">${I('schedule', 23)}<strong>${all.length}</strong><span>пары<br>сегодня</span></button><button class="ld-stat" data-action="page:tasks">${I('tasks', 23)}<strong>${tasks.length}</strong><span>заданий<br>активных</span></button><button class="ld-stat" data-action="page:schedule">${I('study', 23)}<strong class="native-week" aria-label="${week}">${week === 'Числитель' ? 'ЧС' : 'ЗН'}</strong><span>неделя</span></button></section>` : ''}
-  ${
-    showW('schedule') &&
-    (bentoEditMode || !compactPrefs().empty || (a.lesson && all.some((x) => x.start > l.start)))
-      ? `<section class="ld-schedule-card native-schedule ${hiddenWidgets.includes('schedule') ? 'is-widget-hidden' : ''}" data-bento-widget="schedule" data-current="${e(l?.start || '')}"><div class="native-card-head"><h3>${a.lesson ? 'Дальше сегодня' : 'Расписание на сегодня'}</h3><button data-action="page:schedule" aria-label="Полное расписание">${I('arrow', 16)}</button></div><div class="native-schedule-list">${
-          (a.lesson ? all.filter((x) => minutes(x.start) > minutes(l.start)) : all)
-            .slice(0, 4)
-            .map(
-              (x) =>
-                `<button class="native-schedule-row" data-action="subjectpage:${e(x.sub)}" data-lp-type="lesson" data-lp-id="${e(x.sub)}"><span style="--course:${subColor(x.sub)}">${e(S[x.sub] || x.sub)}</span><small>${e(x.start)} – ${e(x.end)} &nbsp;·&nbsp; ${e(x.room || 'Аудитория уточняется')}</small></button>`,
-            )
-            .join('') || '<p class="native-empty">Больше пар на сегодня нет</p>'
-        }</div></section>`
-      : ''
+    const later = a.lesson ? all.filter((x) => minutes(x.start) > minutes(l.start)) : all;
+    const widget = (id, cls, html, attrs = '') =>
+      showW(id)
+        ? `<section class="${cls} ${hiddenWidgets.includes(id) ? 'is-widget-hidden' : ''}" data-bento-widget="${id}" ${attrs}>${html}</section>`
+        : '';
+    const weekDay = now.toLocaleDateString('ru-RU', { weekday: 'long' });
+    const stamp = now.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+    const semester = now.getMonth() >= 8 || now.getMonth() === 0 ? 1 : 2;
+    const live = widget(
+      'live',
+      'moment ' + (l ? '' : 'day-off'),
+      `
+      <div class="native-live-title" id="nova-lesson-state"><span>${stateText}</span></div>
+      <button class="native-subject moment-copy" data-action="${liveAction}">
+        <h3>${l ? e(S[l.sub] || l.sub) : all.length ? 'На сегодня всё' : 'Свободный день'}</h3>
+        ${l ? `<span class="moment-meta"><span>${I('clock', 15)}${e(l.start)} – ${e(l.end)}</span><span>${I('pin', 15)}${room}</span></span>` : `<p>${e(freeCaption(now))}</p>`}
+      </button>
+      ${
+        l
+          ? `<div class="moment-time"><strong id="nova-lesson-countdown">${countdownText}</strong><small>${countdownSub}</small></div>
+      <div class="moment-bar" ${!a.current && !a.isBreak ? 'hidden' : ''}><i id="nova-lesson-progress" style="width:${progress}%"></i></div>`
+          : `<button class="moment-open" data-action="page:schedule">Расписание ${I('arrow', 17)}</button>`
+      }
+      ${todayTasks.length ? `<button class="moment-due" data-action="page:tasks">Сегодня сдать · ${todayTasks.length}</button>` : ''}`,
+      `data-lesson="${l ? e(l.start + l.sub) : ''}"`,
+    );
+    const stats = widget(
+      'stats',
+      'duo',
+      `
+      ${tile('page:schedule', 'Расписание', all.length, all.length ? 'до ' + e(all.at(-1).end) : 'пар сегодня', 0)}
+      ${tile('page:tasks', 'Задания', tasks.length, todayTasks.length ? 'на сегодня · ' + todayTasks.length : 'в работе', 1)}
+    `,
+    );
+    const listHead = (label, target, aria, plus = false) =>
+      `<div class="native-card-head"><h3>${label}</h3>${plus ? `<button data-action="sheet:task" aria-label="Добавить задание">${I('plus', 18)}</button>` : ''}<button aria-label="${aria}" data-action="${target}">${I('upRight', 17)}</button></div>`;
+    const agenda =
+      bentoEditMode || !compactPrefs().empty || (a.lesson && later.length)
+        ? widget(
+            'schedule',
+            'agenda',
+            `
+      ${listHead(a.lesson ? 'Дальше сегодня' : 'Пары сегодня', 'page:schedule', 'Полное расписание')}
+      <div class="native-schedule-list">${
+        later
+          .slice(0, 4)
+          .map(
+            (x) => `
+        <button class="agenda-row" data-action="subjectpage:${e(x.sub)}" data-lp-type="lesson" data-lp-id="${e(x.sub)}" style="--course:${subColor(x.sub)}">
+          <time>${e(x.start)}<small>${e(x.end)}</small></time>
+          <span><strong>${e(S[x.sub] || x.sub)}</strong><small>${e([x.kind, x.room || 'Аудитория уточняется'].filter(Boolean).join(' · '))}</small></span>${I('right', 17)}
+        </button>`,
+          )
+          .join('') || '<p class="quiet">Больше пар на сегодня нет</p>'
+      }</div>`,
+          )
+        : '';
+    const todo = widget(
+      'tasks',
+      'agenda to-do',
+      `
+      ${listHead('Ближайшие задания', 'page:tasks', 'Все задания', true)}
+      <div class="native-task-list">${
+        tasks
+          .slice(0, 4)
+          .map(
+            (t) => `<div class="todo-line" data-lp-type="task" data-lp-id="${e(t.id)}">
+        <button class="tick-box" data-action="tasktoggle:${e(t.id)}" aria-label="Отметить выполненным"></button>
+        <button data-action="taskedit:${e(t.id)}"><strong>${e(t.title)}${t.photos?.length ? ` · Фото ${t.photos.length}` : ''}</strong><small><i class="sub-dot-sm" style="background:${subColor(t.sub)}"></i>${e(S[t.sub] || t.sub)} · ${deadline(t)}</small></button>
+        </div>`,
+          )
+          .join('') || '<p class="quiet">Все задания выполнены</p>'
+      }</div>`,
+    );
+    const extras = widget(
+      'weather',
+      'atlas',
+      `
+      <div class="atlas-weather">${I('cloud', 24)}<span>Погода<strong id="bento-weather-text">${e(ui.weather)}</strong></span></div>
+      ${directory('page:calendar', 'Календарь', tasks[0]?.title || 'Дедлайны', 'calendar')}
+      ${directory('page:controls', 'Контрольные', 'РК, КР и зачёты', 'tasks')}
+      ${directory('study:questions', 'Вопросы', 'В базе · ' + examQuestions.length, 'book')}`,
+    );
+    const links = widget(
+      'shortcuts',
+      'shelf',
+      `<button data-action="page:study">${I('study', 20)}Учёба</button><button data-action="page:calendar">${I('calendar', 20)}Календарь</button><button data-action="page:fun">${I('game', 20)}Отдых</button>`,
+    );
+    return `<div class="page bento-home native-dashboard panorama" data-phase="${e((l?.start || '') + stateText)}">
+      ${holidayGarland()}
+      <header class="native-mast panorama-head">
+        <div class="mast-brand"><button class="native-profile" data-action="page:profile" aria-label="Профиль">${avatar()}</button><button class="hello" data-action="page:profile"><span id="greeting">${greeting(now)}</span><strong>${e(data.name)}</strong></button></div>
+        <div class="mast-actions"><button class="icon-btn" id="bm34-search-open" aria-label="Поиск">${I('search', 20)}</button><button class="icon-btn" data-action="togglenotify" aria-label="Уведомления о парах" aria-pressed="${isNotifyOn()}">${I('bell', 20)}</button></div>
+        <div class="daily-date"><h2>${stamp}</h2><span class="forecast" title="${e(ui.weather)}">${I('cloud', 22)}<span id="nova-weather">${e(weatherShort())}</span></span></div>
+        <div class="daily-captions"><span>${weekDay}</span><button data-action="page:schedule">${week}</button><button data-action="exammode" title="Экзаменационный режим">${semester} семестр</button></div>
+      </header>${live}${stats}${agenda}${todo}${extras}${links}${holidayBanner()}
+    </div>`;
   }
-  ${
-    showW('tasks')
-      ? `<section class="ld-task-card native-tasks ${hiddenWidgets.includes('tasks') ? 'is-widget-hidden' : ''}" data-bento-widget="tasks"><div class="native-card-head"><h3>Ближайшие задания</h3><div class="native-head-actions"><button data-action="sheet:task" aria-label="Добавить задание" title="Добавить задание">${I('plus', 18)}</button><button data-action="page:tasks" aria-label="Все задания" title="Все задания">${I('arrow', 18)}</button></div></div><div class="native-task-list">${
-          tasks
-            .slice(0, 4)
-            .map(
-              (t) =>
-                `<div class="native-task-row native-task-item" data-lp-type="task" data-lp-id="${e(t.id)}"><button type="button" class="native-checkbox native-task-check" data-action="tasktoggle:${e(t.id)}" aria-label="Отметить выполненным" title="Отметить выполненным"></button><button type="button" class="native-task-open" data-action="taskedit:${e(t.id)}"><strong>${e(t.title)}${t.photos?.length ? ` <span class="photo-badge">Фото · ${t.photos.length}</span>` : ''}</strong><small><i class="sub-dot-sm" style="background:${subColor(t.sub)}"></i>${e(S[t.sub] || t.sub)} · ${deadline(t)}</small></button></div>`,
-            )
-            .join('') || '<p class="native-empty">Все задания выполнены</p>'
-        }</div></section>`
-      : ''
+  function avatar() {
+    return data.avatar
+      ? `<img src="${e(data.avatar)}" alt="">`
+      : `<span>${e(Array.from(String(data.name || 'М').trim())[0]?.toUpperCase() || 'М')}</span>`;
   }
-  ${showW('weather') ? `<section class="native-extras ${hiddenWidgets.includes('weather') ? 'is-widget-hidden' : ''}" data-bento-widget="weather"><div class="native-extra bm-weather"><span>${I('cloud', 24)} Погода</span><strong id="bento-weather-text">${e(ui.weather)}</strong></div><button class="native-extra" data-action="page:calendar"><span>${I('schedule', 18)} Календарь дедлайнов</span><strong>${e(tasks[0]?.title || 'Открыть календарь')}</strong></button><button class="native-extra" data-action="page:controls"><span>${I('tasks', 18)} РК, КР и зачёты</span><strong>Отдельный календарь</strong></button><button class="native-extra" data-action="study:questions"><span>${I('book', 18)} Вопросы к экзаменам</span><strong>${examQuestions.length} в базе</strong></button></section>` : ''}
-  <section class="native-links" data-bento-widget="shortcuts" ${showW('shortcuts') ? '' : 'hidden'}><button data-action="page:study">${I('study', 19)} Учёба</button><button data-action="page:calendar">${I('schedule', 19)} Календарь</button><button data-action="page:fun">${I('home', 19)} Развлечения</button></section>
-  ${holidayBanner()}
- </div>`;
+  function tile(target, title, value, detail, color) {
+    return `<button class="prism prism-${color}" data-action="${target}">
+      <span class="tile-arrow">${I('upRight', 18)}</span><strong>${value}</strong><small>${detail}</small><b>${e(title)}</b></button>`;
+  }
+  function directory(target, title, detail, icon) {
+    return `<button class="directory" data-action="${e(target)}"><i>${I(icon, 21)}</i><span><strong>${e(title)}</strong>${detail ? `<small>${e(detail)}</small>` : ''}</span>${I('right', 17)}</button>`;
+  }
+  let monthOpen = false,
+    monthOffset = 0;
+  function monthPicker(rules = read('bm52_rules', [])) {
+    const anchor = new Date(ui.date.getFullYear(), ui.date.getMonth() + monthOffset, 1, 12);
+    const count = new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0).getDate();
+    const active = dateISO(ui.date),
+      now = dateISO(today());
+    const month = anchor.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
+    const cells = Array.from({ length: count }, (_, i) => {
+      const date = add(anchor, i),
+        iso = dateISO(date),
+        size = lessons(date, parity(date), rules).length;
+      return `<button data-action="pickday:${iso}" aria-pressed="${iso === active}" aria-label="${e(weekday(date))}, занятий ${size}" class="${iso === now ? 'is-now' : ''} ${size ? 'has-week' : ''}">${i + 1}</button>`;
+    });
+    return `<section class="month-picker" aria-label="Месяц"><div class="month-bar"><button data-action="flipmonth:-1" aria-label="Предыдущий месяц">${I('back')}</button><strong>${month}</strong><button data-action="flipmonth:1" aria-label="Следующий месяц">${I('right')}</button></div>
+      <div class="month-cells">${['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map((d) => '<small>' + d + '</small>').join('')}${'<i></i>'.repeat((anchor.getDay() + 6) % 7)}${cells.join('')}</div></section>`;
   }
   let scheduleView = 'day';
   function schedulePage() {
+    // Share one rules snapshot and computed day lists within this render only.
+    const rules = read('bm52_rules', []),
+      byDay = new Map();
+    function onDay(day) {
+      const key = dateISO(day);
+      if (!byDay.has(key)) byDay.set(key, lessons(day, ui.week ?? parity(day), rules));
+      return byDay.get(key);
+    }
     const d = ui.date,
-      arr = lessons(d, ui.week ?? parity(d)),
+      arr = onDay(d),
       n = today(),
       selected = dateISO(d);
     const preview = ui.week !== null && ui.week !== parity(d);
-    const holiday = read('bm52_rules', []).find(
+    const holiday = rules.find(
       (r) => r.kind === 'holiday' && r.from <= selected && (!r.to || r.to >= selected),
     );
 
@@ -923,36 +1059,46 @@ ${
           `<div class="v2-change">${c.mode === 'cancel' ? 'Отмена' : 'Перенос'} · пара №${Number(c.index) + 1} ${btn('Удалить', 'removechange:' + data.changes.indexOf(c))}</div>`,
       )
       .join('')}</details></aside>`;
-    const timeline = `<div class="v2-timeline" data-schedule-date="${preview ? 'preview' : selected}">${
-      arr
-        .map((l, i) => {
-          const active =
-            !preview &&
-            selected === dateISO(n) &&
-            minutes(l.start) <= n.getHours() * 60 + n.getMinutes() &&
-            n.getHours() * 60 + n.getMinutes() < minutes(l.end);
-          return `<div class="v2-lesson ${active ? 'is-live' : selected < dateISO(n) || (selected === dateISO(n) && minutes(l.end) <= n.getHours() * 60 + n.getMinutes()) ? 'is-past' : ''}" data-start="${e(l.start)}" data-end="${e(l.end)}"><div class="v2-time"><strong>${e(l.start)}</strong><span>${e(l.end)}</span></div><div class="v2-timeline-marker"><i></i></div><div class="v2-lesson-info" style="--lesson-color:${subColor(l.sub)}" data-lp-type="lesson" data-lp-id="${e(l.sub)}" data-action="flowlesson:${i}"><button type="button" class="v2-lesson-subject" data-action="flowlesson:${i}" aria-label="Подробности занятия ${e(S[l.sub] || l.sub)}"><div class="v2-lesson-top"><span>${e(l.kind || 'Занятие')}</span>${active ? '<b>Сейчас</b>' : ''}</div><h4>${e(S[l.sub] || l.sub)} <span class="subject-chevron">›</span></h4></button><p>${e([l.room || 'Аудитория не указана', l.building, l.teacher].filter(Boolean).join(' · '))}</p><div class="tg-progress" hidden><i></i></div></div></div>${arr[i + 1] && minutes(arr[i + 1].start) > minutes(l.end) ? `<div class="tg-break" data-from="${e(l.end)}" data-until="${e(arr[i + 1].start)}"><span></span><small>Перерыв · ${minutes(arr[i + 1].start) - minutes(l.end)} мин</small></div>` : ''}`;
-        })
-        .join('') ||
-      `<div class="v2-empty">${holiday ? e(holiday.reason || 'Неучебный день') : 'На этот день пар нет'}${holiday ? btn('История изменений', 'smart:history') : btn('Добавить пару', 'sheet:lesson')}</div>`
-    }<div class="live-clock-line" id="live-clock-line" hidden aria-label="Текущее время"><span class="live-clock-time" id="live-clock-time"></span><span class="live-clock-dot"></span><span class="live-clock-ray"></span></div></div>`;
-    const weekGrid = `<div class="ws-week-grid">${days
-      .map((v) => {
-        const ls = lessons(v, ui.week ?? parity(v));
-        return `<section class="ws-week-column ${dateISO(v) === selected ? 'ws-selected' : ''}"><button class="ws-week-title" data-action="wsday:${dateISO(v)}">${e(v.toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'numeric' }))}</button>${ls.map((l, i) => `<button class="ws-week-lesson" style="--discipline:${subColor(l.sub)}" data-action="flowweek:${dateISO(v)}:${i}"><small>${e(l.start)}–${e(l.end)}</small><strong>${e(S[l.sub] || l.sub)}</strong><small>${e(l.kind || '')} ${e(l.room || '')}</small></button>`).join('') || '<p class="ws-empty">Нет пар</p>'}</section>`;
-      })
-      .join('')}</div>`;
-    return `<div class="page v2-screen v2-schedule ws-schedule"><div class="ws-heading"><h2>Расписание</h2><button class="icon-btn" data-action="page:calendar" aria-label="Календарь">${I('calendar')}</button></div><div class="ws-segments" role="group" aria-label="Вид расписания">${modes.map(([k, label]) => `<button aria-pressed="${scheduleView === k}" class="${scheduleView === k ? 'ws-active' : ''}" data-action="wsmode:${k}">${label}</button>`).join('')}</div>${scheduleView === 'session' ? `<div class="ws-content">${examsPage()}</div>` : `<div class="ws-calendar"><div class="ws-datebar"><button class="v2-week-arrow" data-action="date:-7" aria-label="Предыдущая неделя">‹</button><strong>${e(range)}</strong><button class="v2-week-arrow" data-action="date:7" aria-label="Следующая неделя">›</button><button class="ws-chip" data-action="week">${(ui.week ?? parity(d)) === 0 ? 'ЧС' : 'ЗН'} ⇄</button><button class="ws-chip" data-action="date:today">Сегодня</button></div>${preview ? `<button class="preview-strip" data-action="week">Просмотр другой недели · Вернуть ${parity(d) ? 'ЗН' : 'ЧС'}</button>` : ''}<div class="v2-days">${days.map((v) => `<button aria-label="${e(weekday(v))}" class="v2-day ${dateISO(v) === selected ? 'is-current' : ''}" data-action="date:${dateISO(v)}" aria-pressed="${dateISO(v) === selected}"><span>${['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'][v.getDay()]}</span><strong>${v.getDate()}</strong><i class="${lessons(v, ui.week ?? parity(v)).length ? 'has-classes' : ''} ${dateISO(v) === dateISO(n) ? 'ws-today' : ''}"></i></button>`).join('')}</div></div>${scheduleView === 'week' ? weekGrid : `<div class="ws-schedule-layout"><section class="ws-content"><div class="ws-section-head"><h3>${e(weekday(d))}</h3><small>${arr.length ? arr.length + ' · до ' + e(arr.at(-1).end) : 'Нет пар'}</small></div>${timeline}${arr.length ? `<div class="tg-end">${e(arr.at(-1).end)} · Конец учебного дня</div>` : ''}</section>${summary}</div>`}${scheduleView === 'week' ? summary : ''}`}</div>`;
+    const timeline =
+      scheduleView !== 'day'
+        ? ''
+        : `<div class="v2-timeline" data-schedule-date="${preview ? 'preview' : selected}">${
+            arr
+              .map((l, i) => {
+                const active =
+                  !preview &&
+                  selected === dateISO(n) &&
+                  minutes(l.start) <= n.getHours() * 60 + n.getMinutes() &&
+                  n.getHours() * 60 + n.getMinutes() < minutes(l.end);
+                return `<div class="v2-lesson ${active ? 'is-live' : selected < dateISO(n) || (selected === dateISO(n) && minutes(l.end) <= n.getHours() * 60 + n.getMinutes()) ? 'is-past' : ''}" data-start="${e(l.start)}" data-end="${e(l.end)}"><div class="v2-time"><strong>${e(l.start)}</strong><span>${e(l.end)}</span></div><div class="v2-timeline-marker"><i></i></div><div class="v2-lesson-info" style="--lesson-color:${subColor(l.sub)}" data-lp-type="lesson" data-lp-id="${e(l.sub)}" data-action="flowlesson:${i}"><button type="button" class="v2-lesson-subject" data-action="flowlesson:${i}" aria-label="Подробности занятия ${e(S[l.sub] || l.sub)}"><div class="v2-lesson-top"><span>${e(l.kind || 'Занятие')}</span>${active ? '<b>Сейчас</b>' : ''}</div><h4>${e(S[l.sub] || l.sub)} <span class="subject-chevron">›</span></h4></button><p>${e([l.room || 'Аудитория не указана', l.building, l.teacher].filter(Boolean).join(' · '))}</p><div class="tg-progress" hidden><i></i></div></div></div>${arr[i + 1] && minutes(arr[i + 1].start) > minutes(l.end) ? `<div class="tg-break" data-from="${e(l.end)}" data-until="${e(arr[i + 1].start)}"><span></span><small>Перерыв · ${minutes(arr[i + 1].start) - minutes(l.end)} мин</small></div>` : ''}`;
+              })
+              .join('') ||
+            `<div class="v2-empty">${holiday ? e(holiday.reason || 'Неучебный день') : 'На этот день пар нет'}${holiday ? btn('История изменений', 'smart:history') : btn('Добавить пару', 'sheet:lesson')}</div>`
+          }<div class="live-clock-line" id="live-clock-line" hidden aria-label="Текущее время"><span class="live-clock-time" id="live-clock-time"></span><span class="live-clock-dot"></span><span class="live-clock-ray"></span></div></div>`;
+    const weekGrid =
+      scheduleView !== 'week'
+        ? ''
+        : `<div class="ws-week-grid">${days
+            .map((v) => {
+              const ls = onDay(v);
+              return `<section class="ws-week-column ${dateISO(v) === selected ? 'ws-selected' : ''}"><button class="ws-week-title" data-action="wsday:${dateISO(v)}">${e(v.toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'numeric' }))}</button>${ls.map((l, i) => `<button class="ws-week-lesson" style="--discipline:${subColor(l.sub)}" data-action="flowweek:${dateISO(v)}:${i}"><small>${e(l.start)}–${e(l.end)}</small><strong>${e(S[l.sub] || l.sub)}</strong><small>${e(l.kind || '')} ${e(l.room || '')}</small></button>`).join('') || '<p class="ws-empty">Нет пар</p>'}</section>`;
+            })
+            .join('')}</div>`;
+    return `<div class="page v2-screen v2-schedule ws-schedule"><div class="ws-heading"><div><h2>Расписание</h2><span class="quiet">${d.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' })}</span></div><div class="ws-controls">${scheduleView === 'day' ? `<button class="month-toggle" data-action="pickmonth" aria-expanded="${monthOpen}" aria-label="Выбрать день месяца">Месяц ${I('chevron', 15)}</button>` : ''}<button class="icon-btn" data-action="page:calendar" aria-label="Календарь">${I('calendar')}</button></div></div><div class="ws-segments" role="group" aria-label="Вид расписания">${modes.map(([k, label]) => `<button aria-pressed="${scheduleView === k}" class="${scheduleView === k ? 'ws-active' : ''}" data-action="wsmode:${k}">${label}</button>`).join('')}</div>${scheduleView === 'session' ? `<div class="ws-content">${examsPage()}</div>` : `<div class="ws-calendar"><div class="ws-datebar"><button class="v2-week-arrow" data-action="date:-7" aria-label="Предыдущая неделя">‹</button><strong>${e(range)}</strong><button class="v2-week-arrow" data-action="date:7" aria-label="Следующая неделя">›</button><button class="ws-chip" data-action="week">${(ui.week ?? parity(d)) === 0 ? 'ЧС' : 'ЗН'} ⇄</button><button class="ws-chip" data-action="date:today">Сегодня</button></div>${preview ? `<button class="preview-strip" data-action="week">Просмотр другой недели · Вернуть ${parity(d) ? 'ЗН' : 'ЧС'}</button>` : ''}<div class="v2-days">${days.map((v) => `<button aria-label="${e(weekday(v))}" class="v2-day ${dateISO(v) === selected ? 'is-current' : ''}" data-action="date:${dateISO(v)}" aria-pressed="${dateISO(v) === selected}"><span>${['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'][v.getDay()]}</span><strong>${v.getDate()}</strong><i class="${onDay(v).length ? 'has-classes' : ''} ${dateISO(v) === dateISO(n) ? 'ws-today' : ''}"></i></button>`).join('')}</div></div>${scheduleView === 'week' ? weekGrid : `<div class="ws-schedule-layout ${monthOpen ? 'month-open' : ''}">${monthOpen || matchMedia('(min-width:960px)').matches ? monthPicker(rules) : ''}<section class="ws-content"><div class="ws-section-head"><h3>${e(weekday(d))}</h3><small>${arr.length ? arr.length + ' · до ' + e(arr.at(-1).end) : 'Нет пар'}</small></div>${timeline}${arr.length ? `<div class="tg-end">${e(arr.at(-1).end)} · Конец учебного дня</div>` : ''}</section>${summary}</div>`}${scheduleView === 'week' ? summary : ''}`}</div>`;
   }
   function taskRow(t) {
-    return `<div class="v2-task-row" style="--task-color:${subColor(t.sub)}" data-lp-type="task" data-lp-id="${e(t.id)}"><button class="v2-check ${done(t) ? 'is-done' : ''}" data-action="tasktoggle:${e(t.id)}" aria-label="${done(t) ? 'Вернуть в активные' : 'Отметить выполненным'}">${done(t) ? I('check') : ''}</button><div class="v2-task-copy"><span class="lg4-task-meta">${e(S[t.sub] || t.sub)}${deadline(t)}</span><button class="task-title" data-action="taskedit:${e(t.id)}">${t.pinned ? '★ ' : ''}${e(t.title)}</button>${t.photos?.length ? `<div class="task-thumbs">${t.photos.map((p, pi) => `<button type="button" class="task-thumb-btn" data-action="photoview:${e(t.id)}:${pi}"><img loading="lazy" decoding="async" src="${e(p)}" alt="Фото"></button>`).join('')}</div>` : ''}</div></div>`;
+    return `<div class="v2-task-row" style="--task-color:${subColor(t.sub)}" data-lp-type="task" data-lp-id="${e(t.id)}"><button class="v2-check ${done(t) ? 'is-done' : ''}" data-action="tasktoggle:${e(t.id)}" aria-label="${done(t) ? 'Вернуть в активные' : 'Отметить выполненным'}">${done(t) ? I('check') : ''}</button><div class="v2-task-copy"><span class="lg4-task-meta"><span>${e(S[t.sub] || t.sub)}</span>${deadline(t)}</span><button class="task-title" data-action="taskedit:${e(t.id)}">${t.pinned ? '★ ' : ''}${e(t.title)}</button>${t.photos?.length ? `<div class="task-thumbs">${t.photos.map((p, pi) => `<button type="button" class="task-thumb-btn" data-action="photoview:${e(t.id)}:${pi}"><img loading="lazy" decoding="async" src="${e(p)}" alt="Фото"></button>`).join('')}</div>` : ''}</div></div>`;
   }
   function taskListHTML() {
+    const iso = dateISO(today());
     const query = taskView.query.trim().toLocaleLowerCase('ru');
     const items = data.tasks.filter((t) => {
       const inTab = done(t) === (taskView.tab === 'archive');
       return (
         inTab &&
+        (taskView.tab === 'archive' ||
+          taskView.period === 'any' ||
+          (taskView.period === 'today' ? t.date === iso : t.date && t.date < iso)) &&
         (taskView.subject === 'all' || taskView.subject === t.sub) &&
         [t.title, S[t.sub], t.note].join(' ').toLocaleLowerCase('ru').includes(query)
       );
@@ -964,15 +1110,55 @@ ${
           ? (S[a.sub] || a.sub || '').localeCompare(S[b.sub] || b.sub || '')
           : (a.date || '9999').localeCompare(b.date || '9999')),
     );
+    const tomorrow = dateISO(add(today(), 1));
+    const group = (x) =>
+      x.pinned
+        ? 'Закреплено'
+        : taskView.sort === 'subject'
+          ? S[x.sub] || x.sub || 'Другое'
+          : !x.date
+            ? 'Без срока'
+            : x.date === iso
+              ? 'Сегодня'
+              : x.date === tomorrow
+                ? 'Завтра'
+                : x.date < iso
+                  ? taskView.tab === 'archive'
+                    ? 'Прошедшие даты'
+                    : 'Просрочено'
+                  : 'Впереди';
     return (
-      items.slice(0, taskLimit).map(taskRow).join('') +
+      items
+        .slice(0, taskLimit)
+        .map((t, i) => {
+          const title = group(t);
+          return (
+            (i === 0 || title !== group(items[i - 1]) ? `<h3 class="task-group">${e(title)}</h3>` : '') +
+            taskRow(t)
+          );
+        })
+        .join('') +
         (items.length > taskLimit ? btn('Показать ещё · ' + (items.length - taskLimit), 'taskmore') : '') ||
-      `<div class="v2-empty">${query ? 'Ничего не найдено' : taskView.tab === 'archive' ? 'Архив пока пуст' : 'Здесь пока нет заданий'}</div>`
+      `<div class="v2-empty">${query || taskView.subject !== 'all' || (taskView.tab === 'active' && taskView.period !== 'any') ? 'Ничего не найдено' : taskView.tab === 'archive' ? 'Архив пока пуст' : 'Здесь пока нет заданий'}</div>`
     );
   }
+  function taskTotals() {
+    const iso = dateISO(today());
+    let count = 0,
+      due = 0,
+      late = 0;
+    for (const t of data.tasks) {
+      if (done(t)) continue;
+      count++;
+      if (t.date === iso) due++;
+      else if (t.date && t.date < iso) late++;
+    }
+    return { count, due, late };
+  }
   function tasksPage() {
-    const count = data.tasks.filter((t) => !done(t)).length;
+    const { count, due, late } = taskTotals();
     return `<div class="page v2-screen v2-tasks"><div class="v2-page-heading"><div><h2>Задания</h2></div><div class="mast-actions"><button class="icon-btn" data-action="tasktools" aria-label="Поиск и фильтры" aria-expanded="${taskView.tools}">${I('search')}</button><button class="icon-btn" data-action="sheet:task" aria-label="Добавить задание">${I('plus')}</button></div></div>
+ <div class="task-workspace"><aside class="task-aside">
  <div class="v2-segments">${[
    ['active', 'Активные'],
    ['archive', 'Архив'],
@@ -982,6 +1168,20 @@ ${
        `<button class="${taskView.tab === k ? 'selected' : ''}" data-action="tasktab:${k}" aria-pressed="${taskView.tab === k}">${name}${k === 'active' ? ` <span class="count">${count}</span>` : ''}</button>`,
    )
    .join('')}</div>
+ ${
+   taskView.tab === 'active'
+     ? `<div class="due-picks">${[
+         ['any', 'Все', count],
+         ['today', 'Сегодня', due],
+         ['late', 'Просрочено', late],
+       ]
+         .map(
+           ([k, label, n]) =>
+             `<button data-action="due:${k}" aria-pressed="${taskView.period === k}"><strong>${n}</strong>${label}</button>`,
+         )
+         .join('')}</div>`
+     : `<p class="archive-note">Выполнено · ${data.tasks.length - count}</p>`
+ }
  <div class="task-filters" ${taskView.tools ? '' : 'hidden'}><input class="wide" id="task-search" type="search" aria-label="Поиск заданий" placeholder="Найти задание" value="${e(taskView.query)}"><label>Предмет<select id="task-subject" class="input"><option value="all">Все предметы</option>${Object.entries(
    S,
  )
@@ -989,7 +1189,7 @@ ${
    .join(
      '',
    )}</select></label><label>Сортировка<select id="task-sort" class="input"><option value="date" ${taskView.sort === 'date' ? 'selected' : ''}>По дедлайну</option><option value="subject" ${taskView.sort === 'subject' ? 'selected' : ''}>По предмету</option></select></label>${btn('Сбросить фильтры', 'taskclear')}</div>
- <div class="v2-task-list" id="task-results">${taskListHTML()}</div></div>`;
+ </aside><div class="v2-task-list" id="task-results">${taskListHTML()}</div></div></div>`;
   }
   function studyPage() {
     const sections = {
@@ -1002,7 +1202,7 @@ ${
       focus: focusPage,
     };
     if (sections[ui.study])
-      return `<div class="page study-detail"><button class="context-back" data-action="page:study">${I('back', 16)} Учёба</button><div class="v2-study-body">${sections[ui.study]()}</div></div>`;
+      return `<div class="page study-detail" data-study="${ui.study}"><button class="context-back" data-action="page:study">${I('back', 16)} Учёба</button><div class="v2-study-body">${sections[ui.study]()}</div></div>`;
     const groups = [
       [
         'Семестр',
@@ -1033,7 +1233,19 @@ ${
     const upcoming = data.exams.filter((x) => examUpcoming(x) && /экзамен/i.test(x.type)).sort(byDate)[0];
     const count = examQuestions.length,
       ready = count ? Math.round((examQuestions.filter((q) => q.done).length / count) * 100) : 0;
-    return `<div class="page study-hub"><div class="pure-study-summary"><div><small>До ближайшего экзамена</small><h2>${upcoming ? examDistance(upcoming) : 'Дата уточняется'}</h2><p>${upcoming ? e(upcoming.subject) : 'Экзамены'}</p></div><button data-action="smart:readiness" class="pure-ready" style="--ready:${ready}%">${count ? ready + '%' : '—'}<small>Готовность</small></button></div><details class="study-tools"><summary>Инструменты сессии</summary><div class="smart-tools">${btn('Готовность к сессии', 'smart:readiness')}${btn('Калькулятор баллов', 'smart:calculator')}${btn('Тренажёр билетов', 'smart:tickets')}${btn('Учебные долги', 'smart:debts')}${btn('Статусы дисциплин', 'smart:status')}${btn('Журнал уведомлений', 'smart:notices')}</div></details><div class="study-groups">${groups.map(([title, items]) => `<section><h3>${title}</h3><div class="v2-study-menu">${items.map(([key, name, icon]) => `<button data-action="${key === 'nachert' ? key : sections[key] ? 'study:' + key : 'page:' + key}">${I(icon, 19)}<span>${name}</span><span aria-hidden="true">›</span></button>`).join('')}</div></section>`).join('')}</div></div>`;
+    return `<div class="page study-hub"><header class="study-top"><div class="mast-brand"><h2>Учёба</h2></div><button class="icon-btn" id="bm34-search-open" aria-label="Поиск">${I('search')}</button></header>
+    <div class="pure-study-summary"><button class="exam-link" data-action="study:exams"><small>До ближайшего экзамена</small><h2>${upcoming ? examDistance(upcoming) : 'Дата уточняется'}</h2><p>${upcoming ? e(upcoming.subject) : 'Экзамены'}</p></button><button data-action="smart:readiness" class="pure-ready" style="--ready:${ready}%">${count ? ready + '%' : '—'}<small>Готовность</small></button></div><details class="study-tools"><summary>Инструменты сессии</summary><div class="smart-tools">${btn('Готовность к сессии', 'smart:readiness')}${btn('Калькулятор баллов', 'smart:calculator')}${btn('Тренажёр билетов', 'smart:tickets')}${btn('Учебные долги', 'smart:debts')}${btn('Статусы дисциплин', 'smart:status')}${btn('Журнал уведомлений', 'smart:notices')}</div></details><div class="study-groups">${groups
+      .map(
+        ([title, items], group) =>
+          `<section><h3>${title}</h3><div class="v2-study-menu">${items
+            .map(([key, name, icon], i) => {
+              const target = key === 'nachert' ? key : sections[key] ? 'study:' + key : 'page:' + key;
+              if (group === 0) return tile(target, name, I(icon, 25), '', i);
+              return directory(target, name, '', icon);
+            })
+            .join('')}</div></section>`,
+      )
+      .join('')}</div></div>`;
   }
 
   function questionsPage() {
@@ -1249,12 +1461,14 @@ ${
       .join('')}</div>`;
   }
   function subjectsPage() {
-    return `${section('Все дисциплины', `${Object.keys(S).length} предметов`)}<div class="list">${Object.entries(
+    return `${section('Дисциплины', Object.keys(S).length + ' предметов')}<div class="library-grid">${Object.entries(
       S,
     )
       .map(
-        ([k, n]) =>
-          `<div class="list-row"><span class="symbol">${e(n[0])}</span><div class="body"><strong>${e(n)}</strong><small>${data.tasks.filter((t) => t.sub === k).length} заданий · ${total(k)} баллов</small></div><button class="btn" aria-label="Открыть предмет ${e(n)}" data-action="subjectpage:${k}">${I('arrow', 17)}</button></div>`,
+        ([k, n]) => `
+      <button class="course-card" style="--course:${subColor(k)}" data-action="subjectpage:${e(k)}">
+       <i>${I('book', 20)}</i>${I('upRight', 19)}<strong>${e(n)}</strong><small>${data.tasks.filter((t) => t.sub === k).length} заданий · ${total(k)} баллов</small>
+      </button>`,
       )
       .join('')}</div>`;
   }
@@ -1575,7 +1789,7 @@ ${
       ts = data.tasks.filter((t) => t.date === selected),
       ex = data.exams.filter((x) => x.date === selected),
       ls = calFilter === 'deadlines' ? [] : lessons(ui.selected);
-    return `<div class="page v2-screen"><div class="v2-page-heading"><div><span class="v2-overline">ПЛАНИРОВЩИК</span><h2>Календарь дедлайнов</h2><p>Дедлайны заданий, пары и контрольные</p></div>${btn('РК / КР', 'page:controls')}</div>
+    return `<div class="page v2-screen planner"><div class="v2-page-heading"><div><h2>Календарь</h2><p>Дедлайны, пары и контрольные</p></div>${btn('РК / КР', 'page:controls')}</div>
  <div class="v2-segments"><button class="${calFilter === 'all' ? 'selected' : ''}" data-action="calfilter:all">Все события</button><button class="${calFilter === 'deadlines' ? 'selected' : ''}" data-action="calfilter:deadlines">Только дедлайны</button></div>
  <div class="panel"><div class="between" style="margin-bottom:14px">${btn('←', 'month:-1')}<strong>${d.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' })}</strong>${btn('→', 'month:1')}</div><div class="calendar">${['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map((x) => `<div class="weeklabel">${x}</div>`).join('')}${Array.from({ length: first }, () => '<button class="day" disabled></button>').join('')}${Array.from(
    { length: last },
@@ -1591,7 +1805,13 @@ ${
  ${section(weekday(ui.selected))}<div class="list">${ls.map((l) => `<div class="list-row"><span class="symbol">${I('clock')}</span><div class="body"><strong><i class="sub-dot-sm" style="background:${subColor(l.sub)}"></i>${e(S[l.sub] || l.sub)}</strong><small>${e(l.start)}–${e(l.end)} · ${e(l.room)}</small></div></div>`).join('')}${ts.map((t) => `<div class="list-row"><span class="symbol">${I('check')}</span><div class="body"><strong>${e(t.title)}</strong><small><i class="sub-dot-sm" style="background:${subColor(t.sub)}"></i>${e(S[t.sub] || t.sub)} · ${e(t.status)}</small></div><button class="btn" data-action="taskedit:${e(t.id)}">${I('settings', 15)}</button></div>`).join('')}${calFilter === 'deadlines' ? '' : ex.map((x) => `<div class="list-row"><span class="symbol">${I('book')}</span><div class="body"><strong>${e(x.subject)}</strong><small>${e(x.type || 'Экзамен')} · ${e(x.time || 'Время уточняется')}</small></div></div>`).join('')}${!ls.length && !ts.length && (calFilter === 'deadlines' || !ex.length) ? '<div class="empty">На этот день событий нет</div>' : ''}</div></div>`;
   }
   function profilePage() {
-    return `<div class="page bm342-profile"><div class="panel"><div class="between"><div><div class="kicker">СТУДЕНТ · ИУ5</div><h2 style="font-size:24px;margin:8px 0">${e(data.name || 'Александр')}</h2><div class="sub">МГТУ им. Н. Э. Баумана<br>ИУ5-14/4 · 1 курс</div></div>${data.avatar ? `<img class="profile-photo" src="${e(data.avatar)}" alt="Аватар">` : `<span class="symbol" style="width:75px;height:75px">${I('user', 32)}</span>`}</div><details class="tg-profile-edit"><summary aria-label="Редактировать профиль">${I('pencil')} Редактировать</summary><div class="row-actions">${btn('Изменить имя', 'sheet:name')}${btn('Выбрать фото', 'avatar')}${data.avatar ? btn('Удалить фото', 'avatarclear') : ''}</div></details><input type="file" id="avatar-file" accept="image/*" hidden></div> <button class="fun-profile-link tg-pass-link" data-action="passopen">${I('qr')} Пропуск <span>QR-код →</span></button><button class="fun-profile-link" data-action="page:settings">${I('settings')} Настройки <span>Интерфейс · темы →</span></button><button class="fun-profile-link" data-action="page:fun">${I('game')} Развлечения <span>Хомяк · гороскоп →</span></button></div>`;
+    return `<div class="page bm342-profile"><header class="identity"><div class="portrait">${avatar()}</div><h2>${e(data.name || 'Александр')}</h2><p>МГТУ им. Н. Э. Баумана</p><p>ИУ5-14/4 · 1 курс</p><details class="tg-profile-edit"><summary aria-label="Редактировать профиль">${I('pencil')} Редактировать</summary><div class="row-actions">${btn('Изменить имя', 'sheet:name')}${btn('Выбрать фото', 'avatar')}${data.avatar ? btn('Удалить фото', 'avatarclear') : ''}</div></details><input type="file" id="avatar-file" accept="image/*" hidden></header>
+    <div class="profile-actions">
+      <button class="entry-ticket" data-action="passopen"><span>${I('qr', 28)}</span><strong>Пропуск</strong><small>Открыть QR-код</small>${I('upRight', 20)}</button>
+      ${directory('page:settings', 'Настройки', 'Темы, виджеты и данные', 'settings')}
+      ${directory('page:fun', 'Развлечения', 'Bauman After Hours', 'game')}
+      ${directory('page:calendar', 'Календарь', 'Дедлайны и события', 'calendar')}
+    </div></div>`;
   }
   function settingsPage() {
     return `<div class="page bm342-settings"><h2>Настройки</h2>${compactSettings()}<section class="panel"><h3>Облачная синхронизация</h3><p class="sub" id="bm-cloud-status">${e(cloud.state().status)}</p><button class="btn" data-action="cloudsettings">Настроить облако</button></section><section class="panel ny-settings"><div class="bm-season-box"><div><strong>Новогоднее оформление</strong><small>Гирлянда, снежные шапки и праздничные детали. Снегопад настраивается отдельно.</small></div><button class="bm-switch ${holidayEnabled() ? 'is-on' : ''}" role="switch" aria-checked="${holidayEnabled()}" aria-label="Новогоднее оформление" data-action="togglenewyear"><i></i></button></div></section>${section('Внешний вид · Темы и сезоны')}<div class="panel appearance-panel"><div class="bm-season-box"><div><strong>Фон темы</strong><small>Мягкий свет в цвет выбранной палитры</small></div><button class="bm-switch ${read('bm_theme_background', true) ? 'is-on' : ''}" role="switch" aria-checked="${read('bm_theme_background', true)}" aria-label="Фон темы" data-action="themebackground"><i></i></button></div><div class="bm-season-box"><div><strong>Авто-тема по времени года</strong><small>${isAutoSeason() ? `Включена · сейчас активна тема «${seasonLabels[getSeasonTheme()]}»` : `Выключена · сейчас сезон «${seasonLabels[getSeasonTheme()]}»`}</small></div><button type="button" class="bm-switch ${isAutoSeason() ? 'is-on' : ''}" data-action="autoseason" role="switch" aria-checked="${isAutoSeason()}" aria-label="Автоматическая тема по времени года"><i></i></button></div><div class="sub" style="margin:14px 0 12px">Сезонные и основные темы · выбор вручную отключает авто-сезон</div><div class="theme-grid">${[
@@ -1790,7 +2010,7 @@ ${
     'Звёзды советуют нормально поесть и выспаться. Да, даже гороскоп устал от твоего расписания.',
   ];
   function funPage() {
-    return `<div class="page fun-page tg-fun"><div class="fun-intro"><span class="kicker">BAUMAN · AFTER HOURS</span><h2>Развлечения</h2><p>Перерыв тоже по расписанию.</p></div><button class="tg-fun-card tg-ham" data-action="page:hamster"><small>МИНИ-ИГРА</small><span class="tg-fun-art">🐹</span><h2>Бауманский хомяк</h2><strong>${fun.taps.toLocaleString('ru-RU')}</strong><small>Твои тапсы · Играть →</small></button><div class="tg-fun-grid"><button class="tg-fun-card tg-horo" data-action="page:horoscope">${I('orbit', 30)}<h3>Гороскоп</h3><small>Прогноз на сегодня →</small></button><button class="tg-fun-card" data-action="page:wardrobe">${I('shirt', 30)}<h3>Гардероб · Братва</h3><small>${e(hamsterCurrent().name)} →</small></button></div></div>`;
+    return `<div class="page fun-page tg-fun lounge"><div class="fun-intro"><h2>Bauman<br><strong>After Hours</strong></h2></div><button class="tg-fun-card tg-ham" data-action="page:hamster"><small>МИНИ-ИГРА</small><span class="tg-fun-art">${hamsterFace()}</span><h2>Бауманский хомяк</h2><strong>${fun.taps.toLocaleString('ru-RU')}</strong><small>Твои тапсы · Играть →</small></button><div class="tg-fun-grid"><button class="tg-fun-card tg-horo" data-action="page:horoscope">${I('orbit', 30)}<h3>Гороскоп</h3><small>Прогноз на сегодня →</small></button><button class="tg-fun-card" data-action="page:wardrobe">${I('shirt', 30)}<h3>Гардероб · Братва</h3><small>${e(hamsterCurrent().name)} →</small></button></div></div>`;
   }
   function hamsterPage() {
     return `<div class="page fun-page tg-fun"><section class="panel hamster-panel tg-game"><div class="between"><h2>Бауманский хомяк</h2><button class="icon-btn" data-action="page:wardrobe" aria-label="Гардероб">${I('shirt')}</button></div><div class="hamster-score-label">ТВОИ ТАПСЫ</div><div id="hamster-score" class="hamster-score" aria-live="polite">${fun.taps.toLocaleString('ru-RU')}</div><button id="hamster-button" class="hamster-button" data-action="hamster" aria-label="Тапнуть хомяка">${hamsterFace()}</button><p class="sub">Нажимай, чтобы собирать тапсы</p><div class="tg-game-stats"><div><small>За нажатие</small><strong>+1</strong></div><div><small>Активный скин</small><strong>${e(hamsterCurrent().name)}</strong></div></div>${btn('Открыть гардероб', 'page:wardrobe')}${btn('Сбросить счётчик', 'hamsterreset')}</section></div>`;
@@ -1927,7 +2147,11 @@ ${
   }
   matchMedia('(min-width:960px)').addEventListener?.('change', () => {
     closeFlowMenu();
+    const layout = document.querySelector('.ws-schedule-layout');
+    if (layout && !layout.querySelector('.month-picker') && matchMedia('(min-width:960px)').matches)
+      layout.insertAdjacentHTML('afterbegin', monthPicker());
     pureMenuSync();
+    if (!document.querySelector('#bm-desktop .flow-rail-lens')) flowRail();
     syncEditorViewport();
   });
   function flowRail(oldY) {
@@ -1985,7 +2209,7 @@ ${
       if (!homeMode) mobile.remove();
       else {
         mobile.innerHTML = `<button class="pure-menu-button" data-action="flowmenu" aria-label="Выбрать рабочую область" aria-expanded="false" aria-controls="flow-mode-menu"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 16h10"/></svg></button><div class="flow-mode-menu" id="flow-mode-menu" hidden><small>Рабочая область</small><button data-action="dockmode:today" aria-pressed="${dockMode === 'today'}">${I('home')} Сегодня ${dockMode === 'today' ? '✓' : ''}</button><button data-action="dockmode:study" aria-pressed="${dockMode === 'study'}">${I('study')} Учёба ${dockMode === 'study' ? '✓' : ''}</button></div>`;
-        if (ui.page === 'study') main.prepend(mobile);
+        if (!mobile.closest('.mast-brand,.mast-actions')) main.prepend(mobile);
       }
     }
     if (ui.page !== 'settings') return;
@@ -1996,12 +2220,12 @@ ${
       ['appearance', 'Оформление', 'Темы, фон и компактность', 'settings'],
       ['interface', 'Интерфейс', 'Навигация и режимы', 'home'],
       ['widgets', 'Виджеты', 'Главный экран', 'book'],
-      ['winter', 'Новогодний режим', 'Снег и гирлянда', 'sun'],
+      ['winter', 'Новогодний режим', 'Снег и гирлянда', 'snow'],
       ['cloud', 'Облачная синхронизация', cloud.state().status, 'cloud'],
       ['schedule', 'Расписание', 'Пары и неучебные дни', 'schedule'],
       ['notify', 'Уведомления', 'Напоминания о парах', 'clock'],
       ['data', 'Данные', 'Резервные копии', 'download'],
-      ['about', 'О приложении', 'Версия 7.1', 'study'],
+      ['about', 'О приложении', 'Версия 7.2', 'study'],
     ];
     const buckets = Object.fromEntries(groups.map(([k]) => [k, []]));
     const compact = panels[0],
@@ -2032,6 +2256,7 @@ ${
       ? groups.find((x) => x[0] === settingsCategory)?.[1] || 'Настройки'
       : 'Настройки';
     page.append(h);
+    page.dataset.category = settingsCategory;
     if (settingsCategory && buckets[settingsCategory]) {
       const wrap = document.createElement('div');
       wrap.className = 'flow-setting-body';
@@ -2047,15 +2272,17 @@ ${
         wrap.insertAdjacentHTML('beforeend', btn('Журнал уведомлений', 'smart:notices'));
       return;
     }
-    for (const list of [groups.slice(0, 4), groups.slice(4)]) {
+    for (const list of [groups.slice(0, 4), [groups[5], groups[6]], [groups[4], groups[7], groups[8]]]) {
       const wrap = document.createElement('div');
       wrap.className = 'flow-settings-list';
-      wrap.innerHTML = list
-        .map(
-          ([k, t, d, ico]) =>
-            `<button class="flow-setting-row" data-action="flowsettings:${k}"><i>${I(ico)}</i><div><strong>${e(t)}</strong><small>${e(d)}</small></div><span>›</span></button>`,
-        )
-        .join('');
+      wrap.innerHTML =
+        `<h3>${{ appearance: 'Мой интерфейс', schedule: 'Учебный день', cloud: 'Система' }[list[0][0]]}</h3>` +
+        list
+          .map(
+            ([k, t, d, ico]) =>
+              `<button class="flow-setting-row" data-action="flowsettings:${k}"><i>${I(ico)}</i><div><strong>${e(t)}</strong><small>${e(d)}</small></div><span>›</span></button>`,
+          )
+          .join('');
       page.append(wrap);
     }
   }
@@ -2100,16 +2327,26 @@ ${
     const oldRailY = desk?.querySelector('.flow-rail-lens')?.getBoundingClientRect().top;
     const railKey = [ui.page, ui.study, isExamMode(), effectiveTheme(), isAutoSeason()].join('/');
     if (!desk || desk.dataset.state !== railKey) {
+      const scrollPosition = desk?.scrollTop || 0;
       if (desk) desk.outerHTML = desktopNav();
       else app.insertAdjacentHTML('afterbegin', desktopNav());
       document.getElementById('bm-desktop').dataset.state = railKey;
+      document.getElementById('bm-desktop').scrollTop = scrollPosition;
       flowRail(oldRailY);
     }
     const next = head() + (pages[ui.page] || home)();
     const motionKey =
       ui.page +
       '|' +
-      (ui.page === 'study' ? ui.study : ui.page === 'subjectDetail' ? ui.subject + '|' + subjectTab : '');
+      (ui.page === 'home'
+        ? String(isExamMode())
+        : ui.page === 'study'
+          ? ui.study
+          : ui.page === 'subjectDetail'
+            ? ui.subject + '|' + subjectTab
+            : ui.page === 'settings'
+              ? settingsCategory
+              : '');
     const changing = main.dataset.motionKey !== motionKey;
     main.dataset.motionKey = motionKey;
     main.dataset.page = ui.page;
@@ -2184,6 +2421,9 @@ ${
       const closing = host.firstChild;
       closing.inert = true;
       closing
+        .querySelector('.sheet')
+        ?.animate([{ translate: '0 0' }, { translate: '0 16px' }], { duration: 125, easing: 'ease-in' });
+      closing
         .animate([{ opacity: 1 }, { opacity: 0 }], { duration: 130 })
         .finished.then(() => {
           if (!ui.sheet && host.firstChild === closing) {
@@ -2232,12 +2472,21 @@ ${
   syncEditorViewport();
   function refreshHomeStatus() {
     const ny = document.getElementById('ny-days');
-    if (ny) ny.textContent = holidayDays() + ' дн.';
+    if (ny) {
+      const text = holidayDays() + ' дн.';
+      if (ny.textContent !== text) ny.textContent = text;
+    }
     if (ui.page !== 'home' || ui.sheet || bentoEditMode) return;
     const root = document.getElementById('nova-content');
     if (!root) return;
+    const hero = root.querySelector('.session-hero');
+    if (hero) {
+      const next = nearestExam([...data.exams].sort(byDate), today());
+      if (hero.dataset.exam !== String(next?.id ?? '')) hero.outerHTML = sessionHero(next);
+      return;
+    }
     const w = root.querySelector('#nova-weather');
-    if (w) w.textContent = weatherShort();
+    if (w && w.textContent !== weatherShort()) w.textContent = weatherShort();
     const bw = root.querySelector('#bento-weather-text');
     if (bw && bw.textContent !== ui.weather) bw.textContent = ui.weather;
     const a = activeLesson(),
@@ -2271,8 +2520,11 @@ ${
     const countdown = root.querySelector('#nova-lesson-countdown');
     if (l && countdown) {
       const delta = a.current ? minutes(l.end) - n : minutes(l.start) - n;
-      countdown.textContent =
-        delta >= 60 ? Math.floor(delta / 60) + ' ч ' + (delta % 60) + ' мин' : delta + ' мин';
+      const text = delta >= 60 ? Math.floor(delta / 60) + ' ч ' + (delta % 60) + ' мин' : delta + ' мин';
+      if (countdown.textContent !== text) {
+        countdown.textContent = text;
+        reveal('#nova-lesson-countdown');
+      }
     }
     const bar = root.querySelector('#nova-lesson-progress');
     if (bar && a.isBreak && a.prev && a.next)
@@ -2381,7 +2633,10 @@ ${
     ui.study = tab;
     ui.sheet = null;
     if (p === 'settings') settingsCategory = '';
-    if (p === 'tasks') taskView.tab = 'active';
+    if (p === 'tasks') {
+      taskView.period = 'any';
+      taskView.tab = 'active';
+    }
     showRoute(scrollPositions[routeKey()] || 0);
   }
   function goBack() {
@@ -2436,9 +2691,35 @@ ${
       document.querySelector('[data-sub="' + arg + '"]')?.scrollIntoView({ block: 'center' });
       return true;
     }
+    if (cmd === 'pickmonth') {
+      monthOpen = !monthOpen;
+      monthOffset = 0;
+      const layout = document.querySelector('.ws-schedule-layout');
+      layout.classList.toggle('month-open', monthOpen);
+      layout.querySelector('.month-picker')?.remove();
+      if (monthOpen) layout.insertAdjacentHTML('afterbegin', monthPicker());
+      document.querySelector('.month-toggle').setAttribute('aria-expanded', String(monthOpen));
+      return true;
+    }
+    if (cmd === 'flipmonth') {
+      monthOffset += Number(arg);
+      const old = document.querySelector('.month-picker');
+      if (old) {
+        old.outerHTML = monthPicker();
+        document.querySelector('[data-action="flipmonth:' + arg + '"]')?.focus({ preventScroll: true });
+      }
+      return true;
+    }
+    if (cmd === 'pickday') {
+      monthOpen = false;
+      ui.week = null;
+      action('date:' + arg);
+      return true;
+    }
     if (cmd === 'wsmode' && ['day', 'week', 'session'].includes(arg)) {
       scheduleView = arg;
       renderPreservingPosition();
+      reveal('.ws-content');
       return true;
     }
     if (cmd === 'wsday') {
@@ -2837,7 +3118,22 @@ ${
     return false;
   }
 
-  function action(a) {
+  function reveal(selector, x = 0) {
+    const target = document.querySelector(selector);
+    if (!target || !target.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    target
+      .getAnimations()
+      .filter((motion) => motion.id === 'reveal')
+      .forEach((motion) => motion.cancel());
+    target.animate(
+      [
+        { opacity: 0.55, translate: x ? x + 'px 0' : '0 6px' },
+        { opacity: 1, translate: '0 0' },
+      ],
+      { id: 'reveal', duration: 230, easing: 'cubic-bezier(.18,.75,.22,1)' },
+    );
+  }
+  function action(a, swiping = false) {
     if (a === 'remote-copy') {
       const raw = localStorage.getItem('bm70_remote_conflict');
       if (!raw) return toast('Копии пока нет');
@@ -2965,13 +3261,23 @@ ${
       return;
     }
     if (smartAction(a)) return;
+    if (a?.startsWith('due:')) {
+      taskView.period = a.slice(4);
+      taskLimit = 50;
+      document
+        .querySelectorAll('.due-picks button')
+        .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.action === a)));
+      refreshTaskResults();
+      reveal('#task-results');
+      return;
+    }
     if (a === 'taskmore') {
       taskLimit += 50;
       refreshTaskResults();
       return;
     }
     if (a === 'taskclear') {
-      Object.assign(taskView, { query: '', subject: 'all', sort: 'date' });
+      Object.assign(taskView, { period: 'any', query: '', subject: 'all', sort: 'date' });
       taskLimit = 50;
       renderPreservingPosition();
       return;
@@ -3034,7 +3340,7 @@ ${
       render();
       refreshSubjectBooks();
     } else if (cmd === 'subjecttasks') {
-      taskView.subject = arg;
+      Object.assign(taskView, { period: 'any', query: '', tools: true, subject: arg });
       taskView.tab = 'active';
       changePage('tasks');
     } else if (cmd === 'bookpick') {
@@ -3047,6 +3353,7 @@ ${
       ui.sheet = 'subject|' + arg;
       renderSheet();
     } else if (cmd === 'date') {
+      monthOffset = 0;
       const before = ui.date;
       ui.date =
         arg === 'today'
@@ -3062,9 +3369,11 @@ ${
       )
         ui.week = null;
       render();
+      if (!swiping) reveal('.v2-timeline', Math.sign(ui.date - before) * 13);
     } else if (cmd === 'week') {
       ui.week = (ui.week ?? parity(ui.date)) === 0 ? 1 : 0;
       render();
+      reveal('.v2-timeline');
     } else if (cmd === 'month') {
       ui.calendar = new Date(ui.calendar.getFullYear(), ui.calendar.getMonth() + Number(arg), 1);
       render();
@@ -3075,6 +3384,7 @@ ${
       taskView.tab = arg;
       taskLimit = 50;
       renderPreservingPosition();
+      reveal('#task-results');
     } else if (cmd === 'notedelete') {
       if (confirm('Удалить заметку?')) {
         notes = notes.filter((n) => String(n.id) !== arg);
@@ -3103,9 +3413,13 @@ ${
         persist();
         if (ui.page === 'tasks' && !ui.sheet) {
           refreshTaskResults();
-          document.querySelector('.v2-segments .count').textContent = data.tasks.filter(
-            (x) => !done(x),
-          ).length;
+          const { count, due, late } = taskTotals();
+          document.querySelector('.v2-segments .count').textContent = count;
+          document
+            .querySelectorAll('.due-picks strong')
+            .forEach((el, i) => (el.textContent = [count, due, late][i]));
+          const archive = document.querySelector('.archive-note');
+          if (archive) archive.textContent = 'Выполнено · ' + (data.tasks.length - count);
         } else {
           ui.sheet = null;
           renderPreservingPosition();
@@ -3421,7 +3735,11 @@ ${
       : 'dark';
     const current =
       name === 'system' ? (matchMedia('(prefers-color-scheme:light)').matches ? 'light' : 'dark') : name;
-    if (root.dataset.theme === current && root.hasAttribute('data-backdrop') && current !== 'custom') return;
+    if (root.dataset.theme === current && root.hasAttribute('data-backdrop') && current !== 'custom') {
+      const visible = String(read('bm_theme_background', true));
+      if (root.dataset.backdrop !== visible) root.dataset.backdrop = visible;
+      return;
+    }
     root.dataset.theme = current;
     root.dataset.backdrop = String(read('bm_theme_background', true));
     const c = readCustomTheme();
@@ -3430,7 +3748,7 @@ ${
     root.style.setProperty('--custom-wallpaper', c.wallpaper ? 'url("' + c.wallpaper + '")' : 'none');
     document.querySelector('meta[name="theme-color"]').content =
       {
-        'aura-violet': '#100d16',
+        'aura-violet': '#0b0a10',
         'aura-solar': '#140e0d',
         'aura-lime': '#0d120e',
         'aura-ocean': '#090f19',
@@ -3473,8 +3791,11 @@ ${
       }
       const rail = document.getElementById('bm-desktop');
       if (rail) {
+        const position = rail.scrollTop;
         rail.outerHTML = desktopNav();
+        document.getElementById('bm-desktop').scrollTop = position;
         pureMenuSync();
+        flowRail();
       }
     } else renderPreservingPosition();
     if (!keepAuto && wasAuto) toast('Авто-сезон отключён');
@@ -3851,7 +4172,7 @@ ${
       put('bm34_sidebar', v);
       document.documentElement.classList.toggle('bm34-sidebar', v);
       const bar = document.querySelector('.bm34-tools');
-      bar.innerHTML = sidebarToggle();
+      bar.firstElementChild.outerHTML = sidebarToggle();
       bar.firstElementChild.focus({ preventScroll: true });
       pureMenuSync();
       return true;
@@ -3868,18 +4189,22 @@ ${
   }
   function sidebarToggle() {
     const hidden = read('bm34_sidebar', false);
-    return `<button data-action="sidebar34" class="bm34-desktop-toggle" aria-controls="bm-desktop" aria-expanded="${!hidden}">☰ &nbsp;${hidden ? 'Показать меню' : 'Скрыть меню'}</button>`;
+    return `<button data-action="sidebar34" class="bm34-desktop-toggle" title="Боковая панель" aria-label="Боковая панель" aria-controls="bm-desktop" aria-expanded="${!hidden}">${I('rail', 20)}</button>`;
   }
   function compactDecorate(main) {
     document.documentElement.classList.toggle('bm34-sidebar', read('bm34_sidebar', false));
     const bar = document.createElement('div');
     bar.className = 'bm34-tools';
-    bar.innerHTML = sidebarToggle();
+    bar.innerHTML =
+      sidebarToggle() +
+      `<span class="desk-breadcrumb">Моя Бауманка <i>/</i> ${{ home: 'Сегодня', study: 'Учёба', tasks: 'Задания', schedule: 'Расписание', profile: 'Профиль', calendar: 'Календарь', subjectDetail: 'Дисциплины', fun: 'After Hours', settings: 'Настройки', hamster: 'Хомяк', wardrobe: 'Гардероб', horoscope: 'Гороскоп', pe: 'Физкультура', controls: 'Контрольные', nachert: 'Начерталка' }[ui.page] || ''}</span><button class="desk-add" data-action="sheet:task">${I('plus', 17)} Задание</button>`;
     main.prepend(bar);
     const mobile = document.createElement('div');
     mobile.className = 'pure-mobile-tools';
     const mast = main.querySelector('.mast-brand');
-    if (mast) mast.prepend(mobile);
+    if (main.querySelector('.panorama-head .mast-actions'))
+      main.querySelector('.panorama-head .mast-actions').append(mobile);
+    else if (mast) mast.prepend(mobile);
     else main.prepend(mobile);
     if (bentoEditMode && ui.page === 'home') {
       main
@@ -3916,15 +4241,32 @@ ${
         if (h && !h.querySelector('.bm34-fold')) {
           const b = document.createElement('button');
           b.className = 'bm34-fold';
-          b.textContent = collapsed.includes(id) ? '+' : '−';
+          b.innerHTML = I('chevron', 17);
           b.setAttribute('aria-label', 'Свернуть или раскрыть');
           b.setAttribute('aria-expanded', String(!collapsed.includes(id)));
           b.onclick = () => {
             const ids = read('bm34_collapsed', []);
             const opening = ids.includes(id);
             put('bm34_collapsed', opening ? ids.filter((x) => x !== id) : [...ids, id]);
+            const moves = matchMedia('(prefers-reduced-motion:reduce)').matches
+              ? []
+              : Array.from(w.parentElement.children)
+                  .filter((el) => el !== w && el.animate && !el.hidden)
+                  .map((el) => [el, el.getBoundingClientRect().top]);
             w.classList.toggle('bm34-collapsed', !opening);
-            b.textContent = opening ? '−' : '+';
+            for (const [el] of moves)
+              el.getAnimations()
+                .filter((a) => a.id === 'fold')
+                .forEach((a) => a.cancel());
+            for (const [el, dy] of moves.map(([el, y]) => [el, y - el.getBoundingClientRect().top])) {
+              if (Math.abs(dy) > 1)
+                el.animate([{ translate: `0 ${dy}px` }, { translate: '0 0' }], {
+                  id: 'fold',
+                  duration: 245,
+                  easing: 'cubic-bezier(.15,.73,.27,1)',
+                });
+            }
+            b.title = opening ? 'Свернуть' : 'Раскрыть';
             b.setAttribute('aria-expanded', String(opening));
             if (opening && !matchMedia('(prefers-reduced-motion:reduce)').matches)
               w.querySelector('.native-subject,.native-task-list,.native-schedule-list')?.animate(
@@ -4037,7 +4379,7 @@ ${
           ui.sheet ||
           bentoEditMode ||
           ev.target.closest(
-            'input,textarea,select,dialog,#nova-nav,.ws-subject-tabs,.ws-week-grid,.ws-segments,.ws-manage,.bento-drag-handle',
+            'input,textarea,select,dialog,#nova-nav,.month-picker,.ws-subject-tabs,.ws-week-grid,.ws-segments,.ws-manage,.bento-drag-handle',
           )
         )
           return;
@@ -4111,7 +4453,7 @@ ${
 
         if (g.task) action((dx > 0 ? 'tasktoggle:' : 'taskedit:') + g.task);
         else if (g.schedule) {
-          action('date:' + (dx > 0 ? -g.schedule : g.schedule));
+          action('date:' + (dx > 0 ? -g.schedule : g.schedule), true);
           const el = document.querySelector(g.schedule === 7 ? '.ws-calendar' : '.v2-timeline');
           if (el && !matchMedia('(prefers-reduced-motion:reduce)').matches)
             el.animate(
@@ -4156,7 +4498,10 @@ ${
       refreshHomeStatus();
       for (const node of document.querySelectorAll('[data-exam-distance]')) {
         const x = data.exams.find((v) => String(v.id) === node.dataset.examDistance);
-        if (x) node.textContent = examDistance(x);
+        if (x) {
+          const label = examDistance(x);
+          if (node.textContent !== label) node.textContent = label;
+        }
       }
       checkLessonNotifications();
     }
