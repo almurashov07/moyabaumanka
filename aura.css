@@ -1,0 +1,696 @@
+/* manrope-latin-wght-normal */
+@font-face {
+  font-family: 'Manrope Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url(./manrope-latin-wght-normal.woff2) format('woff2-variations');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* manrope-cyrillic-wght-normal */
+@font-face {
+  font-family: 'Manrope Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url(./manrope-cyrillic-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* AURA 7.1 */
+:root {
+  --ease: cubic-bezier(0.18, 0.78, 0.22, 1);
+  --spring: cubic-bezier(0.2, 0.82, 0.22, 1.08);
+  --radius: 23px;
+  --control: 16px;
+  --title: clamp(25px, 6.8vw, 36px);
+  --caption: 13px;
+  --gap: 12px;
+  --quick: 160ms;
+  --enter: 265ms;
+}
+:root[data-theme='aura-violet'],
+.swatch-aura-violet {
+  --bg: #100d16;
+  --flare: #9265fa;
+  --shade: #4822a5;
+  --petal: #f3a5dc;
+  --sun: #ffdfaa;
+  --accent: #cdbbff;
+  --paper: #d4cbff;
+}
+:root[data-theme='aura-solar'],
+.swatch-aura-solar {
+  --bg: #140e0d;
+  --flare: #ff6035;
+  --shade: #b72328;
+  --petal: #ffb346;
+  --sun: #fff6ba;
+  --accent: #ffba8d;
+  --paper: #ffdaaf;
+}
+:root[data-theme='aura-ocean'],
+.swatch-aura-ocean {
+  --bg: #090f19;
+  --flare: #4079fc;
+  --shade: #212abe;
+  --petal: #64d9fa;
+  --sun: #bcfff2;
+  --accent: #9dcaff;
+  --paper: #bddfff;
+}
+:root[data-theme='aura-lime'],
+.swatch-aura-lime {
+  --bg: #0d120e;
+  --flare: #68cd27;
+  --shade: #147e53;
+  --petal: #d3fc51;
+  --sun: #fff9b4;
+  --accent: #c5ed85;
+  --paper: #dcf6b3;
+}
+html:root[data-theme^='aura-'] {
+  --text: #faf9ff;
+  --muted: #c0bdca;
+  --ink: #191525;
+  --lens: var(--accent);
+  --haze: var(--flare);
+  --reflection: var(--petal);
+  --surface: color-mix(in srgb, var(--accent) 8%, var(--bg));
+  --raised: color-mix(in srgb, var(--accent) 15%, var(--bg));
+  --line: #ffffff21;
+  --dock-bg: color-mix(in srgb, var(--bg) 84%, transparent);
+  font-family: 'Manrope Variable', system-ui, sans-serif;
+}
+html[data-theme^='aura-'][data-backdrop='true'] body::before {
+  background:
+    radial-gradient(
+      ellipse 75% 42% at 75% 0%,
+      color-mix(in srgb, var(--petal) 19%, transparent),
+      transparent 90%
+    ),
+    radial-gradient(
+      ellipse 84% 47% at 15% 23%,
+      color-mix(in srgb, var(--flare) 29%, transparent),
+      transparent 80%
+    ),
+    radial-gradient(
+      ellipse 60% 41% at 88% 110%,
+      color-mix(in srgb, var(--flare) 26%, transparent),
+      transparent
+    );
+}
+html[data-theme^='aura-'] :is(button, input, textarea, select) {
+  font-family: inherit;
+}
+html[data-theme^='aura-'] :is(h2, h3, h4, strong) {
+  letter-spacing: -0.032em;
+}
+html[data-theme^='aura-'] :is(.page, .v2-screen, .ws-heading, .v2-page-heading) > h2 {
+  font-size: var(--title);
+  font-weight: 620;
+  letter-spacing: -0.048em;
+}
+.native-mast .hello {
+  min-width: 0;
+  text-align: left;
+  background: none;
+  padding: 0;
+  display: grid;
+  align-content: center;
+  min-height: 44px;
+  line-height: 1.28;
+  gap: 3px;
+}
+.hello span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.native-mast .hello strong {
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.native-mast:has(.hello) {
+  grid-template-columns: minmax(0, 1fr) auto;
+  row-gap: 16px;
+}
+.native-mast .mast-brand {
+  min-width: 0;
+}
+.native-mast .mast-weather {
+  justify-self: end;
+}
+.aura-ribbon {
+  display: none;
+}
+html[data-theme^='aura-'] .native-mast .date-block h2 {
+  font-size: var(--title);
+  font-weight: 560;
+  letter-spacing: -0.05em;
+}
+html[data-theme^='aura-'] .native-mast .date-block button {
+  color: var(--muted);
+  font-size: var(--caption);
+}
+html[data-theme^='aura-'] .native-dashboard:not(.exam-mode-home) .native-live {
+  --text: var(--ink);
+  --muted: #3b344a;
+  --hair: #19152527;
+  --accent: var(--ink);
+  border-radius: 28px !important;
+  border: none !important;
+  background:
+    radial-gradient(ellipse at 60% 125%, color-mix(in srgb, var(--petal) 60%, var(--paper)), transparent 65%),
+    var(--paper) !important;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  overflow: hidden;
+  padding: 15px 19px 19px !important;
+  gap: 9px;
+  color: var(--ink);
+}
+html[data-theme^='aura-'] .native-live::before,
+html[data-theme^='aura-'] .native-live::after {
+  display: none;
+}
+html[data-theme^='aura-'] .native-dashboard .native-live:not(.bm34-collapsed) .aura-ribbon {
+  display: block;
+  position: absolute;
+  pointer-events: none;
+  right: -7%;
+  top: -12%;
+  height: 124%;
+  width: 43%;
+  z-index: -1;
+}
+html[data-theme^='aura-'] .native-dashboard .native-live:not(.bm34-collapsed) .native-subject {
+  width: 73%;
+  color: var(--ink);
+}
+html[data-theme^='aura-'] .native-dashboard .native-live .native-subject h3 {
+  font-size: clamp(21px, 5.9vw, 30px);
+  font-weight: 735;
+  text-wrap: balance;
+  color: inherit;
+}
+html[data-theme^='aura-'] .native-dashboard .native-live .native-live-title {
+  color: var(--ink);
+}
+html[data-theme^='aura-'] .native-live .native-live-title:before {
+  background: var(--ink);
+}
+html[data-theme^='aura-'] .native-live .bm34-fold {
+  color: var(--ink);
+  background: #ffffffb8;
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+}
+html[data-theme^='aura-'] .native-live .orb-bottom {
+  align-items: baseline;
+  flex-direction: row;
+  max-width: 76%;
+}
+html[data-theme^='aura-'] .native-live .native-progress {
+  background: #ffffff95;
+  max-width: 68%;
+  border-radius: 8px;
+}
+html[data-theme^='aura-'] #nova-lesson-progress {
+  background: var(--ink);
+}
+html[data-theme^='aura-'] .native-live .orb-due {
+  background: var(--ink);
+  color: white;
+  order: 4;
+  padding: 8px 14px;
+}
+html[data-theme^='aura-'] .native-dashboard:not(.exam-mode-home) :is(.native-schedule, .native-tasks) {
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  border: 1px solid var(--hair);
+}
+html[data-theme^='aura-'] .native-card-head h3 {
+  font-weight: 655;
+  font-size: 17px;
+}
+html[data-theme^='aura-'] .native-card-head button:not(.bm34-fold) {
+  background: var(--raised);
+  border-radius: 50%;
+  color: var(--text);
+}
+html[data-theme^='aura-'] .native-schedule-row span {
+  font-size: 15px;
+  font-weight: 620;
+}
+html[data-theme^='aura-'] .native-task-open strong {
+  font-weight: 620;
+}
+html[data-theme^='aura-'] .native-dashboard .ld-stat {
+  background: var(--raised);
+  border: 0;
+  border-radius: 18px;
+}
+html[data-theme^='aura-'] .native-extras {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+html[data-theme^='aura-'] :is(.native-extra, .study-groups section:first-child .v2-study-menu button) {
+  --tile: var(--paper);
+  --tone: var(--flare);
+  --text: var(--ink);
+  --muted: #363043;
+  --accent: var(--ink);
+  color: var(--ink);
+  border: 0;
+  border-radius: 22px;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  text-align: left;
+  display: flex;
+  flex-flow: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 15px;
+  min-height: 107px;
+  background: var(--tile);
+  font-size: 14px;
+  font-weight: 665;
+}
+html[data-theme^='aura-']
+  :is(.native-extra, .study-groups section:first-child .v2-study-menu button):nth-child(2) {
+  --tile: #ffe099;
+  --tone: #ff9725;
+}
+html[data-theme^='aura-']
+  :is(.native-extra, .study-groups section:first-child .v2-study-menu button):nth-child(3) {
+  --tile: #bdeee2;
+  --tone: #36c9bf;
+}
+html[data-theme^='aura-']
+  :is(.native-extra, .study-groups section:first-child .v2-study-menu button):nth-child(4) {
+  --tile: #ffcee7;
+  --tone: #f68bc6;
+}
+html[data-theme^='aura-']
+  :is(.native-extra, .study-groups section:first-child .v2-study-menu button)::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  right: -20px;
+  top: -50px;
+  width: 65px;
+  height: 90px;
+  transform: rotate(44deg);
+  border-radius: 55% 40%;
+  border: 28px solid var(--tone);
+  border-bottom-color: color-mix(in srgb, var(--tile), var(--tone));
+  box-shadow: inset 4px 8px 20px #48146230;
+  opacity: 0.76;
+}
+html[data-theme^='aura-'] .native-extra :is(span, strong) {
+  color: inherit;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+html[data-theme^='aura-'] .study-groups section:first-child .v2-study-menu {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+html[data-theme^='aura-'] .study-groups section:first-child .v2-study-menu button span:last-child {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  color: var(--ink);
+  background: #fffd;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  font-size: 0;
+}
+html[data-theme^='aura-'] .study-groups section:first-child button span:last-child:before {
+  content: '';
+  width: 16px;
+  height: 16px;
+  background: center/contain no-repeat
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23191525' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 13 13 3M4 3h9v9'/%3E%3C/svg%3E");
+}
+html[data-theme^='aura-'] .study-groups section:first-child .icon {
+  color: var(--ink);
+}
+html[data-theme^='aura-']
+  :is(
+    .pure-study-summary,
+    .hub-summary,
+    .bm342-profile > .panel:first-child,
+    .tg-game,
+    .exam-mode-home .native-live,
+    .tg-fun-card.tg-ham
+  ) {
+  background:
+    radial-gradient(ellipse 72% 108% at 95% 120%, var(--petal), var(--shade) 43%, transparent 93%),
+    var(--surface);
+  padding: 20px;
+  border-radius: var(--radius);
+  border: 1px solid var(--hair);
+}
+html[data-theme^='aura-'] .pure-ready {
+  background-color: var(--surface);
+}
+html[data-theme^='aura-']
+  :is(
+    .theme-choice,
+    .exam-row,
+    .hamster-skin-card,
+    .v2-tasks .v2-task-row,
+    .flow-setting-row,
+    .hub-next,
+    .hub-row,
+    .tg-fun-card,
+    .fun-profile-link,
+    .smart-tools .btn,
+    .list-row
+  ) {
+  border-radius: var(--control);
+  border-color: var(--hair);
+  background-color: var(--surface);
+}
+html[data-theme^='aura-'] :is(.flow-setting-row, .v2-tasks .v2-task-row, .hub-row) {
+  padding: 14px;
+  margin-bottom: 6px;
+}
+html[data-theme^='aura-'] :is(.sheet, .smart-dialog, .dock-quick, .flow-menu, #update-banner) {
+  background: var(--surface);
+  border-color: var(--line);
+  box-shadow: 0 12px 36px #0003;
+}
+html[data-theme^='aura-']
+  :is(input:not([type='checkbox'], [type='range'], [type='color'], [type='file']), textarea, select) {
+  background-color: var(--raised);
+  border-color: var(--line);
+  color: var(--text);
+  border-radius: 14px;
+}
+html[data-theme^='aura-'] .ws-calendar .v2-day.is-current {
+  background: var(--paper);
+  color: var(--ink);
+  border-color: transparent;
+  border-radius: 17px;
+  --accent: var(--ink);
+  --muted: var(--ink);
+}
+html[data-theme^='aura-'] .ws-schedule .v2-lesson-info {
+  background: color-mix(in srgb, var(--lesson-color) 8%, var(--surface));
+  border-radius: 19px;
+  border: 1px solid var(--hair);
+}
+html[data-theme^='aura-'] .ws-schedule .v2-lesson.is-live .v2-lesson-info {
+  --text: #181520;
+  --muted: #3a3345;
+  --accent: #181520;
+  color: var(--text);
+  background:
+    radial-gradient(
+      ellipse at right top,
+      color-mix(in srgb, var(--lesson-color) 38%, transparent),
+      transparent 72%
+    ),
+    var(--paper);
+}
+html[data-theme^='aura-'] .ws-schedule .is-live .v2-lesson-info :is(h4, p, button, b, .v2-lesson-top) {
+  color: var(--text);
+}
+html[data-theme^='aura-'] .ws-schedule .is-live .tg-progress i {
+  background: var(--ink);
+}
+html[data-theme^='aura-'] .ws-schedule .is-live .tg-progress {
+  background: #ffffff95;
+}
+html[data-theme^='aura-'] #nova-nav .nav-indicator {
+  background:
+    linear-gradient(150deg, #ffffff24, #ffffff09), color-mix(in srgb, var(--accent) 12%, transparent);
+  border: 1px solid #ffffff30;
+  box-shadow:
+    inset 0 1px 2px #ffffff18,
+    0 2px 6px #0002;
+}
+html[data-theme^='aura-'] #nova-nav .nav:not(.nav-dragging) .nav-indicator {
+  transition:
+    transform 0.35s var(--spring),
+    scale 0.18s ease;
+}
+html[data-theme^='aura-'] #nova-nav .dock-plus {
+  color: var(--ink);
+  background: var(--paper);
+}
+html[data-theme^='aura-'] .hamster-skin-card.equipped,
+html .theme-grid .theme-choice.selected {
+  border: 1px solid var(--accent);
+  background: var(--tint);
+}
+html .theme-choice [class*='swatch-aura-'] {
+  height: 44px;
+  width: 100%;
+  margin-bottom: 6px;
+  display: block;
+  border-radius: 12px;
+  background: radial-gradient(
+    ellipse 68% 115% at 50% 110%,
+    white,
+    var(--petal) 22%,
+    var(--flare) 48%,
+    var(--shade) 65%,
+    var(--bg)
+  );
+}
+html .theme-choice {
+  min-width: 0;
+  padding: 9px;
+  font-size: 13px;
+}
+html .theme-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (min-width: 570px) {
+  html .theme-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (min-width: 960px) {
+  html[data-theme^='aura-'] .native-dashboard:not(.exam-mode-home) .native-live {
+    padding: 21px 28px !important;
+    grid-template-columns: 1.4fr 1fr;
+  }
+  html[data-theme^='aura-'] .native-dashboard .native-live:not(.bm34-collapsed) .native-subject {
+    width: 100%;
+  }
+  html[data-theme^='aura-'] .native-dashboard .native-live:not(.bm34-collapsed) .aura-ribbon {
+    right: -2%;
+    width: 27%;
+    height: 160%;
+    top: -25%;
+  }
+  html[data-theme^='aura-'] .native-live .orb-bottom {
+    max-width: 49%;
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  html[data-theme^='aura-'] .native-live .native-progress {
+    max-width: 74%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #nova-content.page-enter > :is(.page, .v2-screen, .study-detail) {
+    animation: aura-in var(--enter) var(--ease) both;
+  }
+  #nova-content.page-enter.returning > :is(.page, .v2-screen, .study-detail) {
+    animation-name: aura-back;
+  }
+  :is(
+    .native-extra,
+    .theme-choice,
+    .tg-fun-card,
+    .hamster-skin-card,
+    .flow-setting-row,
+    .hub-row,
+    .native-subject,
+    .v2-study-menu button
+  ) {
+    transition:
+      scale var(--quick) var(--ease),
+      background-color 0.2s,
+      border-color 0.2s;
+  }
+  :is(
+    .native-extra,
+    .theme-choice,
+    .tg-fun-card,
+    .flow-setting-row,
+    .hub-row,
+    .native-subject,
+    .v2-study-menu button
+  ):active {
+    scale: 0.973;
+  }
+  .hamster-skin-card.equipped .hamster-skin-preview,
+  details[open] > .smart-tools {
+    animation: aura-in 0.26s var(--ease);
+  }
+  #nova-lesson-progress {
+    transition: width 0.34s var(--ease);
+  }
+}
+@keyframes aura-in {
+  from {
+    opacity: 0.3;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes aura-back {
+  from {
+    opacity: 0.35;
+    transform: translateX(-11px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.tg-progress i {
+  width: 100%;
+  transform-origin: left center;
+}
+html[data-theme^='aura-'] .tg-fun-card.tg-ham {
+  padding-right: 100px;
+}
+html[data-theme^='aura-'] .tg-ham .tg-fun-art {
+  right: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: clamp(48px, 14vw, 70px);
+}
+html[data-theme^='aura-'] .exam-row {
+  padding: 14px;
+  margin-block: 8px;
+  border-bottom: none;
+}
+html[data-theme^='aura-'] .exam-row .exam-stamp {
+  color: var(--accent);
+}
+html[data-theme^='aura-'] .tg-horoscope .horoscope-panel {
+  background:
+    radial-gradient(ellipse at 60% 40%, color-mix(in srgb, var(--flare) 23%, transparent), transparent 62%),
+    var(--surface);
+}
+html[data-theme^='aura-'] .tg-horoscope .zodiac-orbit {
+  background: radial-gradient(ellipse at 80% 130%, var(--flare), transparent 76%), var(--raised);
+  border-color: var(--line);
+}
+html[data-theme^='aura-'] .tg-horoscope .horoscope-message {
+  background: var(--paper);
+  color: var(--ink);
+  padding: 16px;
+  border-radius: 20px;
+}
+html[data-theme^='aura-'] .tg-game .hamster-button {
+  background: var(--paper);
+  box-shadow: 0 6px 24px #0002;
+}
+html[data-theme^='aura-'] .flow-setting-row,
+html[data-theme^='aura-'] .hub-row {
+  gap: 10px;
+}
+@media (min-width: 960px) {
+  html[data-theme^='aura-'] .native-dashboard {
+    align-items: start;
+  }
+}
+html[data-theme^='aura-'] .native-dashboard .native-live .bento-drag-handle {
+  grid-column: 1/-1;
+  background: var(--paper);
+  color: var(--ink);
+}
+html[data-theme^='aura-'] .native-live:not(.bm34-collapsed) .native-subject p {
+  line-height: 1.45;
+}
+html[data-theme^='aura-'] .tg-wardrobe .hamster-skin-card .btn:disabled {
+  opacity: 1;
+  background: var(--paper);
+  color: var(--ink);
+}
+html[data-theme^='aura-'] .ws-schedule .v2-day.is-current * {
+  color: var(--ink);
+}
+html[data-theme^='aura-'] .native-dashboard .native-live .orb-bottom .hub-timer-caption {
+  font-weight: 550;
+}
+html[data-theme^='aura-'] .native-dashboard .native-live .native-subject h3 {
+  hyphens: auto;
+}
+@media (max-width: 359px) {
+  html[data-theme^='aura-'] .native-dashboard .native-live .native-subject p {
+    font-size: 13px;
+  }
+}
+html.tg-pass-open body::before,
+body:has(#tg-pass[open])::before,
+body:has(#tg-pass[open]) #bm-snow {
+  display: none !important;
+}
+.sleep :is(.ny-garland, .ny-garland *, .native-live, .zodiac-orbit)::before,
+.sleep .ny-garland * {
+  animation-play-state: paused !important;
+}
+.native-mast .hello strong {
+  white-space: normal;
+  line-height: 1.28;
+}
+html[data-theme^='aura-'] .aura-ribbon {
+  mask-image: linear-gradient(to right, transparent 0%, black 29%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, black 29%);
+}
+html[data-theme^='aura-'] .native-live .native-subject p {
+  overflow-wrap: anywhere;
+}
+html[data-theme^='aura-'] .native-dashboard .native-live:not(.bm34-collapsed) .native-subject {
+  width: 71%;
+}
+@media (min-width: 960px) {
+  html[data-theme^='aura-'] .native-dashboard .native-live:not(.bm34-collapsed) .native-subject {
+    width: 100%;
+  }
+}
+html[data-theme^='aura-'] .native-dashboard .native-live.bm34-collapsed {
+  padding-block: 9px !important;
+}
+html[data-theme^='aura-'][data-drop='true'] .native-dashboard:not(.exam-mode-home) .native-live {
+  border-radius: 42px 27px 48px 27px !important;
+  justify-items: center;
+}
+html[data-theme^='aura-'][data-drop='true'] .native-dashboard .native-live:not(.bm34-collapsed) .aura-ribbon {
+  opacity: 0.28;
+  transform: rotate(-18deg);
+}
+html[data-theme^='aura-'][data-drop='true'] .native-dashboard .native-live .orb-bottom {
+  align-items: center;
+}
+@media (min-width: 960px) {
+  html[data-theme^='aura-'] .native-dashboard .native-extras.bm34-wide {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

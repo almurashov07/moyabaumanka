@@ -51,7 +51,7 @@
     }
     document.body.appendChild(layer);
   }
-  const APP_VERSION = '7.0';
+  const APP_VERSION = '7.1';
   const seed = window.BAUMAN_SEED,
     S = seed.subjects,
     keys = [
@@ -752,6 +752,17 @@
     }
     return 'Открыть расписание';
   }
+  function greeting(now) {
+    if (!navigator.onLine) return 'Без сети';
+    const hour = now.getHours();
+    return hour < 5 ? 'Доброй ночи' : hour < 12 ? 'Доброе утро' : hour < 18 ? 'Добрый день' : 'Добрый вечер';
+  }
+  function refreshGreeting() {
+    const node = document.getElementById('greeting');
+    if (node) node.textContent = greeting(today());
+  }
+  window.addEventListener('offline', refreshGreeting);
+  window.addEventListener('online', refreshGreeting);
   function home() {
     const now = today(),
       a = activeLesson(),
@@ -826,11 +837,17 @@
     }
     const showW = (id) => !hiddenWidgets.includes(id) || bentoEditMode;
     return `<div class="page live-dashboard bento-home native-dashboard" data-phase="${e((l?.start || '') + stateText)}">${holidayGarland()}
-  <header class="native-mast"><div class="mast-brand">Моя Бауманка <small>${APP_VERSION}</small></div><div class="mast-actions"><button class="icon-btn" id="bm34-search-open" aria-label="Поиск">${I('search', 19)}</button><button class="icon-btn" data-action="togglenotify" aria-label="Уведомления о парах" aria-pressed="${isNotifyOn()}">${I('bell')}</button><button class="native-profile" data-action="page:profile" aria-label="Профиль">${data.avatar ? `<img src="${e(data.avatar)}" alt="">` : I('study')}</button></div><div class="date-block"><h2>${e(now.toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'long' }))}</h2><button data-action="page:schedule" title="Открыть расписание">${week === 'Числитель' ? 'ЧС' : 'ЗН'}</button><span> · </span><button data-action="exammode" title="Открыть экзаменационный режим">${now.getMonth() >= 8 || now.getMonth() === 0 ? '1' : '2'} семестр</button></div><div class="mast-weather" title="${e(ui.weather)}">${I('cloud', 20)}<span id="nova-weather">${e(weatherShort())}</span></div></header>
+  <header class="native-mast"><div class="mast-brand"><button class="hello" data-action="page:profile"><span id="greeting">${greeting(now)}</span><strong>${e(data.name)}</strong></button></div><div class="mast-actions"><button class="icon-btn" id="bm34-search-open" aria-label="Поиск">${I('search', 19)}</button><button class="icon-btn" data-action="togglenotify" aria-label="Уведомления о парах" aria-pressed="${isNotifyOn()}">${I('bell')}</button><button class="native-profile" data-action="page:profile" aria-label="Профиль">${data.avatar ? `<img src="${e(data.avatar)}" alt="">` : I('study')}</button></div><div class="date-block"><h2>${e(now.toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'long' }))}</h2><button data-action="page:schedule" title="Открыть расписание">${week === 'Числитель' ? 'ЧС' : 'ЗН'}</button><span> · </span><button data-action="exammode" title="Открыть экзаменационный режим">${now.getMonth() >= 8 || now.getMonth() === 0 ? '1' : '2'} семестр</button></div><div class="mast-weather" title="${e(ui.weather)}">${I('cloud', 20)}<span id="nova-weather">${e(weatherShort())}</span></div></header>
 ${
   showW('live')
     ? `<section class="native-live ${l ? '' : 'day-off'}" data-bento-widget="live" style="--course:${l ? subColor(l.sub) : 'var(--accent)'}" data-lesson="${l ? e(l.start + l.sub) : ''}">
- <div class="native-live-title" id="nova-lesson-state">${stateText}</div>
+ <svg aria-hidden="true" focusable="false" class="aura-ribbon" viewBox="0 0 200 240" fill="none">
+ <defs>
+ <linearGradient id="silk" x1="0" y1="0" x2="0.8" y2="1"><stop stop-color="var(--petal)"/><stop offset=".48" stop-color="var(--flare)"/><stop offset="1" stop-color="var(--shade)"/></linearGradient>
+ <linearGradient id="turn" x1=".85" y1="0" x2=".28" y2="1"><stop stop-color="var(--shade)"/><stop offset=".52" stop-color="var(--flare)"/><stop offset="1" stop-color="var(--petal)"/></linearGradient>
+ <linearGradient id="fold" x1=".12" y1="1" x2=".85" y2=".1"><stop stop-color="var(--shade)"/><stop offset=".5" stop-color="var(--petal)"/><stop offset="1" stop-color="var(--sun)"/></linearGradient>
+ </defs>
+ <g stroke-width="57"><path stroke="url(#silk)" d="M66 -42 C190 -15 184 92 90 114"/><path stroke="url(#turn)" d="M90 114 C-12 139 46 253 114 181 S221 135 214 270"/><path stroke="url(#fold)" d="M94 -38 C-23 45 100 118 233 35"/></g></svg><div class="native-live-title" id="nova-lesson-state">${stateText}</div>
  <button class="native-subject" data-action="${liveAction}"><h3>${l ? e(S[l.sub] || l.sub) : all.length ? 'На сегодня всё' : 'Свободный день'}</h3>
  <p>${l ? `${e(l.start)} – ${e(l.end)} · ${room}` : e(freeCaption(now))}</p></button>
  ${
@@ -1286,9 +1303,9 @@ ${
     if (ui.page !== 'subjectDetail' || !ui.subject) return;
     const key = ui.subject;
     try {
-      const result = (
-        await bookTransaction('readonly', (store) => store.index('subject').getAll(key))
-      ).sort((a, b) => b.created - a.created);
+      const result = (await bookTransaction('readonly', (store) => store.index('subject').getAll(key))).sort(
+        (a, b) => b.created - a.created,
+      );
       if (ui.page === 'subjectDetail' && ui.subject === key) {
         subjectBooks = result;
         if (
@@ -1578,6 +1595,10 @@ ${
   }
   function settingsPage() {
     return `<div class="page bm342-settings"><h2>Настройки</h2>${compactSettings()}<section class="panel"><h3>Облачная синхронизация</h3><p class="sub" id="bm-cloud-status">${e(cloud.state().status)}</p><button class="btn" data-action="cloudsettings">Настроить облако</button></section><section class="panel ny-settings"><div class="bm-season-box"><div><strong>Новогоднее оформление</strong><small>Гирлянда, снежные шапки и праздничные детали. Снегопад настраивается отдельно.</small></div><button class="bm-switch ${holidayEnabled() ? 'is-on' : ''}" role="switch" aria-checked="${holidayEnabled()}" aria-label="Новогоднее оформление" data-action="togglenewyear"><i></i></button></div></section>${section('Внешний вид · Темы и сезоны')}<div class="panel appearance-panel"><div class="bm-season-box"><div><strong>Фон темы</strong><small>Мягкий свет в цвет выбранной палитры</small></div><button class="bm-switch ${read('bm_theme_background', true) ? 'is-on' : ''}" role="switch" aria-checked="${read('bm_theme_background', true)}" aria-label="Фон темы" data-action="themebackground"><i></i></button></div><div class="bm-season-box"><div><strong>Авто-тема по времени года</strong><small>${isAutoSeason() ? `Включена · сейчас активна тема «${seasonLabels[getSeasonTheme()]}»` : `Выключена · сейчас сезон «${seasonLabels[getSeasonTheme()]}»`}</small></div><button type="button" class="bm-switch ${isAutoSeason() ? 'is-on' : ''}" data-action="autoseason" role="switch" aria-checked="${isAutoSeason()}" aria-label="Автоматическая тема по времени года"><i></i></button></div><div class="sub" style="margin:14px 0 12px">Сезонные и основные темы · выбор вручную отключает авто-сезон</div><div class="theme-grid">${[
+      ['aura-violet', '', 'AURA Violet', 'Сирень и роза'],
+      ['aura-solar', '', 'AURA Solar', 'Закат и янтарь'],
+      ['aura-ocean', '', 'AURA Ocean', 'Сапфир и лёд'],
+      ['aura-lime', '', 'AURA Lime', 'Лайм и мята'],
       ['dark', '☾', 'BMSTU Dark', 'Тёмная синяя'],
       ['light', '☀', 'BMSTU Light', 'Светлая синяя'],
       ['winter', '❄', 'Зима', 'Ледяной синий'],
@@ -1600,7 +1621,7 @@ ${
       })
       .join(
         '',
-      )}</div><div class="custom-controls"><div class="sub">Своя тема: цвет, фон и мягкость стекла. Фон входит в копию и синхронизируется при подключении облака.</div><label>Цвет акцентов <input id="custom-accent" type="color" value="${e(readCustomTheme().accent)}"></label><label>Прозрачность карточек <input id="custom-opacity" type="range" min="65" max="100" value="${readCustomTheme().opacity}"></label><div class="row-actions">${btn('Выбрать фон', 'wallpaper')}${btn('Убрать фон', 'wallpaperclear')}</div><input id="wallpaper-file" type="file" accept="image/*" hidden></div></div>${section('Режимы и уведомления')}<div class="panel" style="display:grid;gap:12px"><div class="bm-season-box"><div><strong>Падающий снег</strong><small>${snowEnabled() ? 'Включён · во всех разделах' : 'Выключен'}</small></div><button type="button" class="bm-switch ${snowEnabled() ? 'is-on' : ''}" data-action="togglesnow" role="switch" aria-checked="${snowEnabled()}" aria-label="Падающий снег"><i></i></button></div><div class="bm-season-box"><div><strong>Уведомления о начале пары</strong><small>${isNotifyOn() ? 'Включены · напоминание за 10 минут до пары' : 'Выключены · браузерные уведомления и тосты'}</small></div><button type="button" class="bm-switch ${isNotifyOn() ? 'is-on' : ''}" data-action="togglenotify" role="switch" aria-checked="${isNotifyOn()}" aria-label="Уведомления о начале пары"><i></i></button></div><div class="bm-season-box"><div><strong>Экзаменационный режим</strong><small>${isExamMode() ? 'Включён · главная показывает сессию и базу вопросов' : 'Выключен · обычный учебный день'}</small></div><button type="button" class="bm-switch ${isExamMode() ? 'is-on' : ''}" data-action="exammode" role="switch" aria-checked="${isExamMode()}" aria-label="Экзаменационный режим"><i></i></button></div></div>${section('Настройки главного экрана')}<div class="panel bento-profile-settings"><div class="between"><div><strong>Расположение виджетов</strong><p class="sub" style="margin:7px 0 0">Меняй порядок карточек на главной. Настройки сохраняются на этом устройстве.</p></div></div><div class="row-actions" style="margin-top:14px">${btn(bentoEditMode ? 'Завершить настройку' : 'Настроить виджеты', 'bentoedit', 'primary')}${btn('Сбросить порядок', 'bentoreset')}</div>${bentoEditMode ? '<p class="sub" style="margin-top:10px">Режим перестановки включён. Перетащи карточки на главной, затем вернись сюда и нажми «Завершить настройку».</p>' : ''}</div>${section('Резервное копирование')}<div class="panel"><p class="sub">Переносит данные старого сайта, задания, баллы, экзамены, аватарку и изменения расписания. Фон и фотографии заданий входят в копию. Пропуск и учебники остаются на устройстве.</p><div class="row-actions">${btn(I('download') + ' Скачать копию', 'backup', 'primary')}${btn('Восстановить', 'restore')}</div><div class="row-actions">${btn('Копия до импорта', 'recovery:beforeImport')}${btn('Автокопия', 'recovery:auto')}</div><input type="file" id="backup-file"  accept="application/json,.json" hidden></div>${section('Приложение')}<div class="panel"><div class="sub">Версия приложения: ${APP_VERSION} · Professional Edition · ИУ5-14/4. Расписание и дедлайны по Москве. Синхронизация через Supabase включается отдельно.</div></div></div>`;
+      )}</div><div class="custom-controls"><div class="sub">Своя тема: цвет, фон и мягкость стекла. Фон входит в копию и синхронизируется при подключении облака.</div><label>Цвет акцентов <input id="custom-accent" type="color" value="${e(readCustomTheme().accent)}"></label><label>Прозрачность карточек <input id="custom-opacity" type="range" min="65" max="100" value="${readCustomTheme().opacity}"></label><div class="row-actions">${btn('Выбрать фон', 'wallpaper')}${btn('Убрать фон', 'wallpaperclear')}</div><input id="wallpaper-file" type="file" accept="image/*" hidden></div></div>${section('Режимы и уведомления')}<div class="panel" style="display:grid;gap:12px"><div class="bm-season-box"><div><strong>Падающий снег</strong><small>${snowEnabled() ? 'Включён · во всех разделах' : 'Выключен'}</small></div><button type="button" class="bm-switch ${snowEnabled() ? 'is-on' : ''}" data-action="togglesnow" role="switch" aria-checked="${snowEnabled()}" aria-label="Падающий снег"><i></i></button></div><div class="bm-season-box"><div><strong>Уведомления о начале пары</strong><small>${isNotifyOn() ? 'Включены · напоминание за 10 минут до пары' : 'Выключены · браузерные уведомления и тосты'}</small></div><button type="button" class="bm-switch ${isNotifyOn() ? 'is-on' : ''}" data-action="togglenotify" role="switch" aria-checked="${isNotifyOn()}" aria-label="Уведомления о начале пары"><i></i></button></div><div class="bm-season-box"><div><strong>Экзаменационный режим</strong><small>${isExamMode() ? 'Включён · главная показывает сессию и базу вопросов' : 'Выключен · обычный учебный день'}</small></div><button type="button" class="bm-switch ${isExamMode() ? 'is-on' : ''}" data-action="exammode" role="switch" aria-checked="${isExamMode()}" aria-label="Экзаменационный режим"><i></i></button></div></div>${section('Настройки главного экрана')}<div class="panel bento-profile-settings"><div class="between"><div><strong>Расположение виджетов</strong><p class="sub" style="margin:7px 0 0">Меняй порядок карточек на главной. Настройки сохраняются на этом устройстве.</p></div></div><div class="row-actions" style="margin-top:14px">${btn(bentoEditMode ? 'Завершить настройку' : 'Настроить виджеты', 'bentoedit', 'primary')}${btn('Сбросить порядок', 'bentoreset')}</div>${bentoEditMode ? '<p class="sub" style="margin-top:10px">Режим перестановки включён. Перетащи карточки на главной, затем вернись сюда и нажми «Завершить настройку».</p>' : ''}</div>${section('Резервное копирование')}<div class="panel"><p class="sub">Переносит данные старого сайта, задания, баллы, экзамены, аватарку и изменения расписания. Фон и фотографии заданий входят в копию. Пропуск и учебники остаются на устройстве.</p><div class="row-actions">${btn(I('download') + ' Скачать копию', 'backup', 'primary')}${btn('Восстановить', 'restore')}</div><div class="row-actions">${btn('Копия до импорта', 'recovery:beforeImport')}${btn('Автокопия', 'recovery:auto')}</div><input type="file" id="backup-file"  accept="application/json,.json" hidden></div>${section('Приложение')}<div class="panel"><div class="sub">Версия приложения: ${APP_VERSION} · AURA · ИУ5-14/4. Расписание и дедлайны по Москве. Синхронизация через Supabase включается отдельно.</div></div></div>`;
   }
   function photoThumbs(photos) {
     return photos
@@ -1720,9 +1741,7 @@ ${
       content = `<h2>${e(S[k])}</h2><div class="sub">Баллы: ${total(k)} · Задания: ${data.tasks.filter((t) => t.sub === k).length}</div>${section('Результаты')}${
         data.scores
           .filter((s) => s.sub === k)
-          .map(
-            (s) => `<div class="field"><label>${e(s.name)}</label><strong>${e(s.value)} б.</strong></div>`,
-          )
+          .map((s) => `<div class="field"><label>${e(s.name)}</label><strong>${e(s.value)} б.</strong></div>`)
           .join('') || '<div class="sub">Пока нет баллов</div>'
       }${section('Задания')}${
         data.tasks
@@ -1794,15 +1813,14 @@ ${
         today(),
         read('bm60_horo', {}).date === dateISO(today()) ? Number(read('bm60_horo', {}).offset) || 0 : 0,
       ),
-      advice =
-        funAdvice[(((day + signIndex * 3) % funAdvice.length) + funAdvice.length) % funAdvice.length],
+      advice = funAdvice[(((day + signIndex * 3) % funAdvice.length) + funAdvice.length) % funAdvice.length],
       chaos = 25 + ((day * 17 + signIndex * 29) % 76);
     return `<div class="page fun-page tg-fun tg-horoscope"><section class="panel horoscope-panel"><div class="kicker">КОСМИЧЕСКИЙ ПИЗДЕЦ</div><h2>Ебанутый гороскоп</h2><p class="sub">Сатирический прогноз, основанный на чистом абсурде. Звёзды за твои оценки не отвечают.</p><label class="fun-select-label">Твой знак зодиака<select class="input" id="zodiac-select" aria-label="Знак зодиака">${zodiacSigns.map((z) => `<option ${fun.sign === z ? 'selected' : ''}>${z}</option>`).join('')}</select></label><div class="zodiac-orbit"><svg class="star-map" viewBox="0 0 300 120" aria-hidden="true">${starMap(signIndex)}</svg><div class="zodiac-name">${e(fun.sign)}</div><div class="zodiac-date">${weekday(today())}</div></div><div class="fun-chaos"><div class="between"><span>УРОВЕНЬ АКАДЕМИЧЕСКОГО ПИЗДЕЦА</span><strong>${chaos}%</strong></div><div class="fun-chaos-track"><i style="width:${chaos}%"></i></div></div><div class="horoscope-message">${e(forecast)}</div><button class="btn" data-action="hororefresh">Обновить гороскоп</button><div class="fun-advice">${e(advice)}</div><div class="sub">180 неповторяющихся дней для каждого знака. Всё это шутка, а не реальное предсказание.</div></section></div>`;
   }
 
   // The moving time cursor is positioned against actual lesson geometry, not fixed pixels.
   // It remains accurate if cards wrap, the viewport changes, or lessons are edited.
-  function updateLiveTimeline() {
+  function updateLiveTimeline(forceGeometry = false) {
     const track = document.querySelector('.v2-timeline[data-schedule-date]');
     const line = track?.querySelector('#live-clock-line');
     if (!line) return;
@@ -1814,7 +1832,7 @@ ${
     const rows = [...track.querySelectorAll('.v2-lesson[data-start][data-end]')];
     const minute = now.getHours() * 60 + now.getMinutes();
     const changed = track.dataset.minute !== String(minute);
-    track.dataset.minute = String(minute);
+    if (changed) track.dataset.minute = String(minute);
     for (const row of rows) {
       const a = minutes(row.dataset.start),
         b = minutes(row.dataset.end),
@@ -1823,8 +1841,8 @@ ${
         const live = minute >= a && minute < b;
         if (changed) p.hidden = !live;
         if (live)
-          p.firstElementChild.style.width =
-            Math.max(0, Math.min(100, ((minute - a + now.getSeconds() / 60) / (b - a)) * 100)) + '%';
+          p.firstElementChild.style.transform =
+            'scaleX(' + Math.max(0, Math.min(1, (minute - a + now.getSeconds() / 60) / (b - a))) + ')';
       }
     }
     for (const gap of track.querySelectorAll('.tg-break')) {
@@ -1858,6 +1876,7 @@ ${
       line.hidden = true;
       return;
     }
+    if (!changed && !line.hidden && !forceGeometry) return;
     const stamp = [minute, track.offsetHeight, track.offsetWidth].join('/');
     if (line.dataset.stamp === stamp && !line.hidden) return;
     line.dataset.stamp = stamp;
@@ -1884,8 +1903,7 @@ ${
       }
       if (next && clock > item.end && clock < next.start) {
         y =
-          item.bottom +
-          ((next.top - item.bottom) * (clock - item.end)) / Math.max(1, next.start - item.end);
+          item.bottom + ((next.top - item.bottom) * (clock - item.end)) / Math.max(1, next.start - item.end);
         break;
       }
     }
@@ -1894,6 +1912,14 @@ ${
     line.querySelector('#live-clock-time').textContent =
       `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   }
+  // A local font may finish loading after the first layout.
+  document.fonts?.addEventListener('loadingdone', () => {
+    const line = document.getElementById('live-clock-line');
+    if (line) {
+      delete line.dataset.stamp;
+      requestAnimationFrame(updateLiveTimeline);
+    }
+  });
   function pureMenuSync() {
     const rail = document.getElementById('bm-desktop');
     if (rail)
@@ -1975,7 +2001,7 @@ ${
       ['schedule', 'Расписание', 'Пары и неучебные дни', 'schedule'],
       ['notify', 'Уведомления', 'Напоминания о парах', 'clock'],
       ['data', 'Данные', 'Резервные копии', 'download'],
-      ['about', 'О приложении', 'Версия 7.0', 'study'],
+      ['about', 'О приложении', 'Версия 7.1', 'study'],
     ];
     const buckets = Object.fromEntries(groups.map(([k]) => [k, []]));
     const compact = panels[0],
@@ -2088,6 +2114,8 @@ ${
     main.dataset.motionKey = motionKey;
     main.dataset.page = ui.page;
     main.classList.toggle('page-enter', changing);
+    main.classList.toggle('returning', reverseRoute);
+    reverseRoute = false;
     main.innerHTML = next;
     if (ui.page === 'study' && ui.study === 'scores') filterScores();
     applyBentoLayout();
@@ -2128,9 +2156,7 @@ ${
     const old = host.querySelector('#editor');
     const same = host.dataset.editor === String(ui.sheet || '');
     const draft =
-      same && old && String(ui.sheet).split('|')[0] === 'task'
-        ? Object.fromEntries(new FormData(old))
-        : null;
+      same && old && String(ui.sheet).split('|')[0] === 'task' ? Object.fromEntries(new FormData(old)) : null;
     const scroll = host.querySelector('.sheet')?.scrollTop || 0;
     if (!ui.sheet && !host.firstChild) {
       document.documentElement.classList.remove('bm341-modal-open');
@@ -2337,7 +2363,9 @@ ${
       ? document.getElementById('page-scroll')
       : document.scrollingElement;
   }
-  function showRoute(y) {
+  let reverseRoute = false;
+  function showRoute(y, back = false) {
+    reverseRoute = back;
     closeFlowMenu();
     render();
     pageScroller().scrollTo({ top: y, behavior: 'instant' });
@@ -2384,7 +2412,7 @@ ${
       scrollPositions[routeKey()] = pageScroller().scrollTop;
       Object.assign(ui, { page: previous.page, study: previous.study, subject: previous.subject });
       subjectTab = previous.subjectTab || 'overview';
-      showRoute(previous.y || 0);
+      showRoute(previous.y || 0, true);
       if (ui.page === 'subjectDetail') refreshSubjectBooks();
     } else if (ui.page !== 'home') changePage('home', true);
   }
@@ -2692,9 +2720,7 @@ ${
           renderPreservingPosition();
         };
       d.querySelector('[data-smart-reset]').onclick = () => {
-        if (
-          !confirm('Сбросить ВСЕ ручные правки расписания, включая старые? Оценки и задания не изменятся.')
-        )
+        if (!confirm('Сбросить ВСЕ ручные правки расписания, включая старые? Оценки и задания не изменятся.'))
           return;
         const backup = { rules, changes: data.changes, customLessons };
         data.changes = [];
@@ -2723,9 +2749,7 @@ ${
     if (cmd === 'readiness') {
       smartDialog(
         'Готовность к сессии',
-        `<p class="sub">Прогресс по базе экзаменационных вопросов, а не прогноз оценки.</p>${Object.entries(
-          S,
-        )
+        `<p class="sub">Прогресс по базе экзаменационных вопросов, а не прогноз оценки.</p>${Object.entries(S)
           .map(([k, n]) => {
             const qs = examQuestions.filter((q) => q.sub === k),
               count = qs.filter((q) => q.done).length;
@@ -2918,8 +2942,22 @@ ${
     if (a === 'hororefresh') {
       const d = dateISO(today()),
         old = read('bm60_horo', {});
-      put('bm60_horo', { date: d, offset: ((old.date === d ? old.offset : 0) + 1) % 180 });
-      renderPreservingPosition();
+      const offset = ((old.date === d ? Number(old.offset) || 0 : 0) + 1) % 180;
+      put('bm60_horo', { date: d, offset });
+      const message = document.querySelector('.horoscope-message');
+      if (message) {
+        message.textContent = dailyHoroscope(fun.sign, today(), offset);
+        if (!matchMedia('(prefers-reduced-motion:reduce)').matches) {
+          message.getAnimations().forEach((x) => x.cancel());
+          message.animate(
+            [
+              { opacity: 0.25, translate: '0 4px' },
+              { opacity: 1, translate: '0 0' },
+            ],
+            { duration: 215, easing: 'ease-out' },
+          );
+        }
+      }
       return;
     }
     if (a === 'cloudsettings') {
@@ -2942,9 +2980,7 @@ ${
       taskView.tools = !taskView.tools;
       const box = document.querySelector('.task-filters');
       box.hidden = !taskView.tools;
-      document
-        .querySelector('[data-action=tasktools]')
-        .setAttribute('aria-expanded', String(taskView.tools));
+      document.querySelector('[data-action=tasktools]').setAttribute('aria-expanded', String(taskView.tools));
       if (taskView.tools) box.querySelector('input').focus();
       return;
     }
@@ -3134,12 +3170,7 @@ ${
       render();
     } else if (cmd === 'lessondelete') {
       const i = Number(arg);
-      if (
-        Number.isInteger(i) &&
-        i >= 0 &&
-        i < customLessons.length &&
-        confirm('Удалить добавленную пару?')
-      ) {
+      if (Number.isInteger(i) && i >= 0 && i < customLessons.length && confirm('Удалить добавленную пару?')) {
         customLessons.splice(i, 1);
         persist();
         render();
@@ -3168,7 +3199,18 @@ ${
       const skin = hamsterSkins.find((s) => s.id === arg);
       if (!skin) return;
       store.raw(hamsterSkinKey, arg);
-      renderPreservingPosition();
+      const closet = document.querySelector('.hamster-wardrobe');
+      if (!closet) renderPreservingPosition();
+      else {
+        closet.querySelector('.sub').textContent = 'Сейчас выбран · ' + skin.name;
+        for (const b of closet.querySelectorAll('[data-action^="hamsterskin:"]')) {
+          const equipped = b.dataset.action === 'hamsterskin:' + arg;
+          if (b.disabled === equipped) continue;
+          b.disabled = equipped;
+          b.textContent = equipped ? 'Выбран' : 'Выбрать';
+          b.closest('.hamster-skin-card').classList.toggle('equipped', equipped);
+        }
+      }
       toast('Скин «' + skin.name + '» выбран');
     } else if (cmd === 'hamsterreset') {
       if (confirm('Сбросить счётчик хомяка?')) {
@@ -3342,7 +3384,7 @@ ${
     return localStorage.getItem(autoSeasonKey) === '1';
   }
   function effectiveTheme() {
-    return isAutoSeason() ? getSeasonTheme() : localStorage.getItem('nova_theme') || 'dark';
+    return isAutoSeason() ? getSeasonTheme() : localStorage.getItem('nova_theme') || 'aura-violet';
   }
   function toggleAutoSeason() {
     const next = !isAutoSeason();
@@ -3354,6 +3396,10 @@ ${
   function applyTheme(t) {
     const root = document.documentElement;
     const name = [
+      'aura-violet',
+      'aura-solar',
+      'aura-ocean',
+      'aura-lime',
       'dark',
       'light',
       'alt',
@@ -3375,8 +3421,7 @@ ${
       : 'dark';
     const current =
       name === 'system' ? (matchMedia('(prefers-color-scheme:light)').matches ? 'light' : 'dark') : name;
-    if (root.dataset.theme === current && root.hasAttribute('data-backdrop') && current !== 'custom')
-      return;
+    if (root.dataset.theme === current && root.hasAttribute('data-backdrop') && current !== 'custom') return;
     root.dataset.theme = current;
     root.dataset.backdrop = String(read('bm_theme_background', true));
     const c = readCustomTheme();
@@ -3385,6 +3430,10 @@ ${
     root.style.setProperty('--custom-wallpaper', c.wallpaper ? 'url("' + c.wallpaper + '")' : 'none');
     document.querySelector('meta[name="theme-color"]').content =
       {
+        'aura-violet': '#100d16',
+        'aura-solar': '#140e0d',
+        'aura-lime': '#0d120e',
+        'aura-ocean': '#090f19',
         light: '#f4f6fa',
         alt: '#1a1027',
         custom: '#102c32',
@@ -3416,7 +3465,18 @@ ${
     const wasAuto = isAutoSeason();
     store.commit({ nova_theme: t, ...(!keepAuto && wasAuto ? { [autoSeasonKey]: '0' } : {}) });
     applyTheme(effectiveTheme());
-    render();
+    if (ui.page === 'settings' && !wasAuto && document.querySelector('.theme-choice')) {
+      for (const b of document.querySelectorAll('.theme-choice')) {
+        const selected = b.dataset.action === 'theme:' + t;
+        b.classList.toggle('selected', selected);
+        b.setAttribute('aria-pressed', String(selected));
+      }
+      const rail = document.getElementById('bm-desktop');
+      if (rail) {
+        rail.outerHTML = desktopNav();
+        pureMenuSync();
+      }
+    } else renderPreservingPosition();
     if (!keepAuto && wasAuto) toast('Авто-сезон отключён');
   }
   function backup(storage = store.snapshot()) {
@@ -3858,12 +3918,22 @@ ${
           b.className = 'bm34-fold';
           b.textContent = collapsed.includes(id) ? '+' : '−';
           b.setAttribute('aria-label', 'Свернуть или раскрыть');
+          b.setAttribute('aria-expanded', String(!collapsed.includes(id)));
           b.onclick = () => {
-            put(
-              'bm34_collapsed',
-              collapsed.includes(id) ? collapsed.filter((x) => x !== id) : [...collapsed, id],
-            );
-            renderPreservingPosition();
+            const ids = read('bm34_collapsed', []);
+            const opening = ids.includes(id);
+            put('bm34_collapsed', opening ? ids.filter((x) => x !== id) : [...ids, id]);
+            w.classList.toggle('bm34-collapsed', !opening);
+            b.textContent = opening ? '−' : '+';
+            b.setAttribute('aria-expanded', String(opening));
+            if (opening && !matchMedia('(prefers-reduced-motion:reduce)').matches)
+              w.querySelector('.native-subject,.native-task-list,.native-schedule-list')?.animate(
+                [
+                  { opacity: 0, translate: '0 -5px' },
+                  { opacity: 1, translate: '0 0' },
+                ],
+                { duration: 190, easing: 'ease-out' },
+              );
           };
           h.append(b);
         }
@@ -3945,6 +4015,17 @@ ${
   (function initContentSwipe() {
     let gesture = null;
     const clear = () => {
+      const g = gesture;
+      if (g?.frame) cancelAnimationFrame(g.frame);
+      if (g?.target && g.target.style.translate) {
+        const translate = g.target.style.translate;
+        g.target.style.removeProperty('translate');
+        if (g.target.isConnected && !g.reduced)
+          g.target.animate([{ translate }, { translate: '0px' }], {
+            duration: 185,
+            easing: 'cubic-bezier(.2,.8,.2,1)',
+          });
+      }
       gesture = null;
     };
     document.addEventListener(
@@ -3961,15 +4042,15 @@ ${
         )
           return;
         const t = ev.touches[0];
-        if (
-          t.clientX < 22 ||
-          t.clientX > innerWidth - 22 ||
-          !ev.target.closest('.v2-task-row,.v2-schedule')
-        )
+        if (t.clientX < 22 || t.clientX > innerWidth - 22 || !ev.target.closest('.v2-task-row,.v2-schedule'))
           return;
         gesture = {
           x: t.clientX,
           y: t.clientY,
+          target:
+            ev.target.closest('.ws-calendar') ||
+            ev.target.closest('.v2-schedule')?.querySelector('.v2-timeline'),
+          reduced: matchMedia('(prefers-reduced-motion:reduce)').matches,
           task: ev.target.closest('.v2-task-row')?.dataset.lpId,
           schedule: ev.target.closest('.ws-calendar')
             ? 7
@@ -3993,11 +4074,23 @@ ${
             gesture.lock = true;
           }
           if (y > 54 && y > x * 0.55) return clear();
+          const g = gesture;
+          if (g.lock && g.schedule && g.target && !g.reduced) {
+            g.offset = 76 * Math.tanh((touch.clientX - g.x) / 106);
+            if (!g.frame)
+              g.frame = requestAnimationFrame(() => {
+                g.frame = 0;
+                if (g === gesture && g.target.isConnected) g.target.style.translate = g.offset + 'px';
+              });
+          }
         }
       },
       { passive: true },
     );
     document.addEventListener('touchcancel', clear, { passive: true });
+    document.addEventListener('visibilitychange', clear);
+    window.addEventListener('orientationchange', clear);
+    window.addEventListener('baumanka:navigation', clear);
     document.addEventListener(
       'touchend',
       (ev) => {
@@ -4007,7 +4100,14 @@ ${
           dx = t.clientX - g.x,
           dy = t.clientY - g.y;
         clear();
-        if (ui.sheet || Math.abs(dx) < 62 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+        if (
+          ui.sheet ||
+          !g.lock ||
+          (g.target && !g.target.isConnected) ||
+          Math.abs(dx) < 62 ||
+          Math.abs(dx) < Math.abs(dy) * 1.5
+        )
+          return;
 
         if (g.task) action((dx > 0 ? 'tasktoggle:' : 'taskedit:') + g.task);
         else if (g.schedule) {
@@ -4052,6 +4152,7 @@ ${
     }
     if (lastMinute !== minute && !ui.sheet) {
       lastMinute = minute;
+      refreshGreeting();
       refreshHomeStatus();
       for (const node of document.querySelectorAll('[data-exam-distance]')) {
         const x = data.exams.find((v) => String(v.id) === node.dataset.examDistance);
@@ -4197,23 +4298,35 @@ ${
         const g = gesture;
         if (!g || ev.pointerId !== g.id) return;
         if (Math.abs(ev.clientX - g.x) > 5) g.moved = true;
-        if (ev.cancelable) ev.preventDefault();
         if (g.moved) {
           g.bar.classList.add('nav-dragging');
-          visual(g.bar, ev.clientX);
+          g.latest = ev.clientX;
+          if (!g.frame)
+            g.frame = requestAnimationFrame(() => {
+              g.frame = 0;
+              if (gesture === g) visual(g.bar, g.latest);
+            });
         }
       },
-      { passive: false },
+      { passive: true },
     );
     const finish = (ev, cancelled) => {
       const g = gesture;
       if (!g || ev.pointerId !== g.id) return;
-      gesture = null;
+      cancelAnimationFrame(g.frame);
+      const r = g.bounds;
+      cancelled ||=
+        !g.bar.isConnected ||
+        ev.clientY < r.top - 24 ||
+        ev.clientY > r.bottom + 24 ||
+        ev.clientX < r.left - 20 ||
+        ev.clientX > r.right + 20;
       const index = cancelled
         ? Math.max(0, g.initial)
         : g.moved
           ? indexAt(g.bar, ev.clientX)
           : pages.indexOf(g.button.dataset.action.slice(5));
+      gesture = null;
       g.bar.classList.remove('nav-dragging');
       g.bar.querySelectorAll('.drag-hover').forEach((b) => b.classList.remove('drag-hover'));
       snap(g.bar, index);
@@ -4227,6 +4340,13 @@ ${
         if (g.button.hasPointerCapture(ev.pointerId)) g.button.releasePointerCapture(ev.pointerId);
       } catch (_) {}
     };
+    const abortDrag = () => {
+      if (gesture) finish({ pointerId: gesture.id }, true);
+    };
+    window.addEventListener('blur', abortDrag);
+    window.addEventListener('pagehide', abortDrag);
+    window.addEventListener('orientationchange', abortDrag);
+    document.addEventListener('visibilitychange', abortDrag);
     document.addEventListener('pointerup', (ev) => finish(ev, false));
     document.addEventListener('pointercancel', (ev) => finish(ev, true));
     document.addEventListener('lostpointercapture', (ev) => finish(ev, true));
@@ -4279,9 +4399,7 @@ ${
       const w = widgetOf(ev.target);
       if (!bentoEditMode || !dragging || !w) return;
       ev.preventDefault();
-      document
-        .querySelectorAll('.bento-drop-target')
-        .forEach((x) => x.classList.remove('bento-drop-target'));
+      document.querySelectorAll('.bento-drop-target').forEach((x) => x.classList.remove('bento-drop-target'));
       if (w.dataset.bentoWidget !== dragging) w.classList.add('bento-drop-target');
     });
     document.addEventListener('drop', (ev) => {
