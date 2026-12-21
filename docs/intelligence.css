@@ -20,6 +20,13 @@
   height: var(--pure-vh, 100dvh);
   max-height: 100%;
 }
+@media (max-width: 959px) {
+  /* Let the top and bottom insets define the mobile height. An explicit
+     viewport height here adds the top safe area again and covers the input. */
+  .ai-open #page-scroll {
+    height: auto;
+  }
+}
 .ai-open #nova-content.shell[data-page='intelligence'] {
   width: 100%;
   margin: 0 auto;
