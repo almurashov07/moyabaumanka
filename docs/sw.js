@@ -1,5 +1,5 @@
 const FILES={
-  "app.js?v=8000": "91ab1b25721a8aa0ffe4e31b948374fe412bea61157c2a7cbad57628920afca2",
+  "app.js?v=8000": "2731cadc0795a55904d31a66f9b532febdb06b3165f3818f8815f4d80faa60b1",
   "aura.css?v=8000": "1479eed5ae73cff4a9119fcd02aa3061deaa96edb98aaccd93cca7a3e52a7f1a",
   "basmach.jpeg": "953b9819c281c31880fdfd7b8c3e965d6c51b11327a6b520f5d8ccddd5eac7a8",
   "boot.js?v=8000": "6aa1868cc4733bfed238aa7c414e91298ace7912affe54e8d593510ebb352860",
@@ -38,7 +38,7 @@ const FILES={
   "icon-512.png": "dfdd3dcf40ef3ef452bb385e7a4d48587cceb7dc2ac1d279051f7554767f13da",
   "index.html": "9b1eec06728727e14bf3152048fd4eaf82be90063bb434cb759b3130c0c95afa",
   "intelligence.css?v=8000": "cb7c68fdfb484485c72e2640add83d576d2f114b1f0cc14c3aee978ce303186d",
-  "intelligence.js?v=8000": "47b6e0d6e58c9e38b74d451b77fcf1d4075de86bfa109ae740cf102d65e291e0",
+  "intelligence.js?v=8000": "fb3857a9601e3302254731eca1035e3cfca655e6021315b13b5e1a3f7083353f",
   "katex.css?v=8000": "1a18155222e88777a8ad26099cca6bddb1a5173c3f8e6aecb7904002114c14e1",
   "lens.png": "bf58995c82a684bc576219662c55ec067772678b81bd62166c4a41d4290f2092",
   "manifest.webmanifest": "06aeb3b58c2eb63a1f99840a8f0a85d2efc8653f8397e790603fdb5ec785ed84",
@@ -58,7 +58,7 @@ const FILES={
   "system.css?v=8000": "34787906c3239bc4d47cdc4a519ee1ff35a7ce30c96a8542639b4e4011895ae8",
   "update.js?v=8000": "bca904f0e7ca57cb110730573ef93cbc458b188146cc5816cc2881a261e7d66d"
 };
-const PREFIX='bm-pwa:'+self.registration.scope+':',CACHE=PREFIX+'8.0-527365b65322108c';
+const PREFIX='bm-pwa:'+self.registration.scope+':',CACHE=PREFIX+'8.0-58482f63117358a3';
 const local=path=>new URL(path,self.registration.scope).href;
 const urls=new Map(Object.keys(FILES).map(f=>[local(f),f]));
 self.addEventListener('install',event=>event.waitUntil((async()=>{

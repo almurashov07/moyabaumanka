@@ -99,9 +99,10 @@
     'bm513_newyear',
   ];
 
-  const allKeys = [...keys, ...uiBackupKeys],
+  const allKeys = [...keys, ...uiBackupKeys, 'bm80_command_undo'],
     store = BMStore.create(allKeys);
   const { read, put } = store;
+  const userSnapshot=()=>{const values=store.snapshot();delete values.bm80_command_undo;return values;};
   let stale = false;
   function guardWarning(msg) {
     const bar = document.getElementById('write-error') || document.createElement('div');
@@ -339,7 +340,7 @@
   function snapshotLocal() {
     if (Date.now() - lastSnapshot < 300000 || store.corrupt.size) return;
     lastSnapshot = Date.now();
-    BMStore.checkpoint(store.snapshot(), 'auto').catch(() => {
+    BMStore.checkpoint(userSnapshot(), 'auto').catch(() => {
       lastSnapshot = 0;
     });
   }
@@ -2370,6 +2371,7 @@
         tasks:()=>data.tasks.filter(x=>!done(x)).map(({sub,title,date,status})=>({sub,title,date,status})),
         scores:()=>data.scores.map(({sub,name,value})=>({sub,name,value})),
         exams:()=>data.exams.map(({subject,type,date,time,status})=>({subject,type,date,time,status})),
+        auraAction,
         books:()=>bookTransaction('readonly',s=>s.getAll()),
         createTask({sub,title,date,note,category}){
           if(stale || !Object.hasOwn(S,sub) || !title.trim())throw Error('Проверь данные и обнови страницу');
@@ -2847,6 +2849,126 @@
       .map(([id, n]) => `<option value="${e(id)}" ${id === k ? 'selected' : ''}>${e(n)}</option>`)
       .join('');
   }
+  // Only the explicit composer command path calls this. Model replies, attachments and chat history
+  // cannot invoke it. Apply a single patch through BMStore; inverse patches never replace a section.
+  const AURA_UNDO = 'bm80_command_undo';
+  function auraAction(x){
+    if(stale || store.corrupt.size) throw Error('Данные изменились или не читаются. Обнови страницу перед правкой.');
+    const rules=read('bm52_rules',[]), last=read(AURA_UNDO,null);
+    const stamp=()=>crypto.randomUUID();
+    const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+    const fail=(message)=>({message});
+    const saveUndo=(u,extra={})=>persist({...extra,[AURA_UNDO]:u?JSON.stringify(u):null});
+    if(x.op==='undo'){
+      if(!last || (x.id && x.id!==last.token))return fail('Эту правку уже нельзя отменить. Доступна только последняя команда AURA.');
+      const {kind,key,id,before,after,field}=last;
+      if(kind==='rule'){
+        const current=rules.find(r=>r.id===id);
+        if(!equal(current,after) || rules.some(r=>r.slot==='rule:'+id))return fail('Расписание уже меняли после этой команды. Проверь историю изменений.');
+        saveUndo(null,{bm52_rules:JSON.stringify(rules.filter(r=>r.id!==id))});
+      }else if(['scores','tasks'].includes(key)){
+        const rows=data[key], row=rows.find(r=>String(r.id)===String(id));
+        if(!row)return fail('Запись уже удалена или изменена. Ничего не отменено.');
+        if(kind==='insert'){
+          if(!equal(row,after))return fail('Запись уже изменили вручную. Ничего не отменено.');
+          data[key]=rows.filter(r=>r!==row);
+        }else if((key==='scores'&&field==='value'||key==='tasks'&&['date','status'].includes(field))&&equal(row[field],after)){
+          row[field]=before;
+        }else return fail('Запись уже поменяли после команды. Ничего не отменено.');
+        saveUndo(null);
+      }else return fail('Нет доступной правки для отмены.');
+      return {message:'Последняя правка AURA отменена.',undone:last.token};
+    }
+    const result=(message,u,extra)=>{const token=stamp();saveUndo({...u,token},extra);return {message,undo:token};};
+    const insert=(key,row,message)=>{
+      data[key].push(row);
+      return result(message,{kind:'insert',key,id:row.id,after:row});
+    };
+    const field=(key,row,k,v,message)=>{
+      if(equal(row[k],v))return fail('Уже так. Ничего не изменилось.');
+      const before=row[k]??'';
+      row[k]=v;
+      return result(message,{kind:'field',key,id:row.id,field:k,before,after:v});
+    };
+    if(x.op==='score'){
+      if(!Object.hasOwn(S,x.sub)||!['add','subtract','set'].includes(x.mode)||!Number.isFinite(x.value)||x.value<0||x.value>100)
+        return fail('Проверь предмет и число баллов.');
+      const label=S[x.sub];
+      if(x.module==null){
+        if(x.mode!=='add'||!x.value)return fail('Укажи существующий модуль.');
+        const id=stamp(), row={id,sub:x.sub,name:'Доп. баллы · AURA',value:x.value};
+        return insert('scores',row,label+': +'+x.value+' балл. отдельной строкой. Итого '+(Math.round((total(x.sub)+x.value)*100)/100)+' балл.');
+      }
+      const matches=data.scores.filter(r=>r.sub===x.sub&&r.name.trim().toLowerCase()==='модуль '+x.module);
+      if(matches.length!==1)return fail('Не вижу ровно один «Модуль '+x.module+'» у предмета «'+label+'». Проверь номер.');
+      const row=matches[0], old=Number(row.value);
+      const value=Math.round((x.mode==='set'?x.value:old+(x.mode==='add'?1:-1)*x.value)*100)/100;
+      if(value<0||value>100)return fail('В модуле получится меньше 0 или больше 100 баллов. Ничего не меняю.');
+      return field('scores',row,'value',value,label+' · '+row.name+': '+old+' → '+value+' балл.');
+    }
+    if(x.op==='taskAdd'){
+      const {sub,title,date,category,note}=x.task;
+      if(!Object.hasOwn(S,sub)||!title||title.length>140)return fail('Проверь название и предмет.');
+      if(data.tasks.some(r=>r.sub===sub&&r.title.toLowerCase()===title.toLowerCase()&&r.date===date&&!done(r)))
+        return fail('Такое открытое задание уже есть. Дубликат не добавлен.');
+      return insert('tasks',{id:stamp(),sub,title,date,category,note:category+(note?' · '+note:''),status:'Не начато',photos:[]},
+        'Добавлено: «'+title+'» · '+S[sub]+(date?' · срок '+date:' · без срока')+'.');
+    }
+    if(x.op==='taskDone'||x.op==='taskDate'){
+      const norm=t=>t.toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ').trim();
+      const matches=data.tasks.filter(r=>(!x.sub||r.sub===x.sub)&&norm(r.title)===norm(x.title));
+      if(matches.length!==1)return fail(matches.length?'Есть несколько заданий с таким названием. Укажи ещё и предмет.':'Не нашёл задание «'+x.title+'». Напиши название как в списке.');
+      const row=matches[0];
+      if(done(row))return fail('Это задание уже завершено. Ничего не изменилось.');
+      if(x.op==='taskDone')return field('tasks',row,'status','Готово','«'+row.title+'» отмечено готовым.');
+      return field('tasks',row,'date',x.date,'Новый срок «'+row.title+'»: '+x.date+'.');
+    }
+    if(!['lessonAdd','lessonRemove','lessonMove'].includes(x.op)||!Object.hasOwn(S,x.sub))
+      return fail('Команда не поддерживается.');
+    const from=new Date(x.date+'T12:00:00'), dest=new Date((x.to||x.date)+'T12:00:00');
+    if(!Number.isFinite(+from)||!Number.isFinite(+dest)||dateISO(from)!==x.date||x.to&&dateISO(dest)!==x.to)
+      return fail('Проверь дату пары.');
+    const id=stamp(), p=parity(from), target=x.to||x.date, label=S[x.sub];
+    const overlaps=(rows,l)=>rows.some(r=>r.start<l.end&&r.end>l.start);
+    const exact=/^(?:[01]\d|2[0-3]):[0-5]\d$/;
+    const legal=l=>exact.test(l.start)&&exact.test(l.end)&&l.end>l.start;
+    const timeStr=n=>Number.isInteger(n)&&n>=0&&n<1440?
+      String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0'):'';
+    const current=lessons(from,p,rules);
+    const base={ id,from:x.date,to:x.date,day:from.getDay(),parity:p,created:new Date().toISOString() };
+    let rule, message;
+    if(x.op==='lessonAdd'){
+      const l={sub:x.sub,start:x.start,end:x.end,kind:x.kind,room:x.room,teacher:'',building:''};
+      if(!legal(l)||overlaps(current,l))return fail('Время некорректно или накладывается на другую пару.');
+      rule={...base,kind:'add',lesson:l};
+      message='Добавлена пара: '+label+' · '+target+' · '+l.start+'–'+l.end+'.';
+    }else{
+      const matches=current.filter(l=>l.sub===x.sub&&(!x.at||l.start===x.at));
+      if(matches.length!==1)return fail(matches.length?'Есть несколько пар. Укажи время начала нужной: '+matches.map(l=>l.start).join(', ')+'.':'Не нашёл эту пару на '+x.date+'. Проверь дату и предмет.');
+      const l=matches[0], key={slot:l._slot,sub:l.sub,originalStart:l.start};
+      if(x.op==='lessonRemove'){
+        rule={...base,...key,kind:'delete'};
+        message='Убрана одна пара: '+label+' · '+x.date+' · '+l.start+'–'+l.end+'.';
+      }else{
+        const start=x.start||l.start, end=x.end||(x.start?timeStr(minutes(start)+minutes(l.end)-minutes(l.start)):l.end);
+        if(target===x.date&&start===l.start&&end===l.end)return fail('Пара уже стоит на это время.');
+        const {_slot,...old}=l, next={...old,start,end};
+        const others=lessons(dest,parity(dest),rules).filter(r=>target!==x.date||r._slot!==_slot);
+        if(!legal(next)||overlaps(others,next))return fail('Новое время пересекается с другой парой или выходит за пределы дня.');
+        rule={...base,...key,kind:target===x.date?'edit':'move',destination:target,destinationParity:parity(dest),lesson:next};
+        message='Перенесена пара: '+label+' · '+target+' · '+start+'–'+end+'.';
+      }
+    }
+    const next=[...rules,rule];
+    const applied=lessons(dest,parity(dest),next);
+    if(rule.kind!=='delete'){
+      const slot=rule.kind==='edit'?rule.slot:'rule:'+id;
+      if(!applied.some(l=>l._slot===slot&&l.start===rule.lesson.start&&l.end===rule.lesson.end))
+        return fail('На эту дату действует отмена занятий или завершение дисциплины. Ничего не изменилось.');
+    }
+    return result(message,{kind:'rule',id,after:rule},{bm52_rules:JSON.stringify(next)});
+  }
+
   function smartSave(r, d) {
     const rules = read('bm52_rules', []);
     put('bm52_rules', [
@@ -3826,7 +3948,7 @@
     } else renderPreservingPosition();
     if (!keepAuto && wasAuto) toast('Авто-сезон отключён');
   }
-  function backup(storage = store.snapshot()) {
+  function backup(storage = userSnapshot()) {
     let blob = new Blob(
         [
           JSON.stringify(
@@ -3861,9 +3983,9 @@
         )
       )
         return;
-      const before = store.snapshot();
+      const before = userSnapshot();
       await BMStore.checkpoint(before);
-      if (stale || JSON.stringify(before) !== JSON.stringify(store.snapshot()))
+      if (stale || JSON.stringify(before) !== JSON.stringify(userSnapshot()))
         throw Error('Данные изменились во время импорта');
       store.apply(next, list);
       location.reload();
