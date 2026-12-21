@@ -6,9 +6,9 @@ preview_urls = false
 [observability]
 enabled = false
 [vars]
-APP_ORIGIN = "https://replace.invalid"
+APP_ORIGIN = "https://almurashov07.github.io"
 CF_ACCOUNT = ""
-FREE_ONLY = "off"
+FREE_ONLY = "workers-free"
 OWN_ORIGIN = ""
 [[ratelimits]]
 name = "EDGE"
@@ -20,3 +20,6 @@ class_name = "Budget"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Budget"]
+
+[ai]
+binding = "AI"

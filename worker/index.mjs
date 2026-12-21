@@ -35,8 +35,10 @@ export class Budget {
 }
 function available(env, local) {
   const keys = [];
-  if (env.FREE_ONLY === 'workers-free' && /^[a-f0-9]{32}$/i.test(env.CF_ACCOUNT) && env.AI_TOKEN)
-    keys.push('qwen', 'coder');
+  if (
+    env.FREE_ONLY === 'workers-free' &&
+    (typeof env.AI?.run === 'function' || (/^[a-f0-9]{32}$/i.test(env.CF_ACCOUNT) && env.AI_TOKEN))
+  ) keys.push('qwen', 'coder');
   if (local) return ['own'];
   if (
     env.OWN_TOKEN &&
@@ -154,13 +156,35 @@ export function gateway(local = false) {
           if (controller.signal.aborted) return json(504);
           const receipt = await budget.fetch('https://quota.internal/' + p.cost);
           if (!receipt.ok) return json(receipt.status === 429 ? 429 : 503);
-          res = await fetch(p.url, {
-            method: 'POST',
-            redirect: 'manual',
-            headers: { Authorization: 'Bearer ' + p.token, 'Content-Type': 'application/json' },
-            body: p.body,
-            signal: controller.signal,
-          });
+          if (x.model !== 'own' && typeof env.AI?.run === 'function') {
+            const { model, ...params } = JSON.parse(p.body);
+            const signal = controller.signal;
+            const value = await new Promise((resolve, reject) => {
+              const stop = () => reject(signal.reason);
+              if (signal.aborted) return stop();
+              signal.addEventListener('abort', stop, { once: true });
+              Promise.resolve().then(() => env.AI.run(model, params)).then(
+                value => {
+                  if (signal.aborted) {
+                    const stream = value instanceof Response ? value.body : value;
+                    if (stream instanceof ReadableStream) stream.cancel().catch(() => {});
+                  } else resolve(value);
+                },
+                reject,
+              ).finally(() => signal.removeEventListener('abort', stop));
+            });
+            res = value instanceof Response ? value :
+              value instanceof ReadableStream ? new Response(value, { headers: { 'content-type': 'text/event-stream' } }) :
+              Response.json(value);
+          } else {
+            res = await fetch(p.url, {
+              method: 'POST',
+              redirect: 'manual',
+              headers: { Authorization: 'Bearer ' + p.token, 'Content-Type': 'application/json' },
+              body: p.body,
+              signal: controller.signal,
+            });
+          }
           if (!i && [502, 503, 504].includes(res.status)) {
             await res.body?.cancel();
             continue;
@@ -173,9 +197,10 @@ export function gateway(local = false) {
         }
         if (x.intent === 'draft') {
           const value = await res.json(),
-            raw = value.choices?.[0]?.message?.content ?? value.result?.response;
-          if (typeof raw !== 'string' || raw.length > 5000) return json(502);
-          const task = JSON.parse(raw.replace(/^\x60{3}(json)?\s*|\s*\x60{3}$/g, ''));
+            raw = value.choices?.[0]?.message?.content ?? value.result?.response ?? value.response;
+          if (typeof raw !== 'string' && !taskOK(raw)) return json(502);
+          if (typeof raw === 'string' && raw.length > 5000) return json(502);
+          const task = typeof raw === 'string' ? JSON.parse(raw.replace(/^\x60{3}(json)?\s*|\s*\x60{3}$/g, '')) : raw;
           if (!taskOK(task)) return json(422);
           return json(200, { task });
         }
