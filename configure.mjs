@@ -28,10 +28,11 @@ for (const path of paths.sort()) {
     !/[.](js|css|html|mjs|png|jpg|webp|jpeg|woff2|webmanifest)$/.test(path)
   )
     throw Error('Unexpected public file ' + path);
-  files[html.includes('"' + path + '?v=8000"') ? path + '?v=8000' : path] = hash(read(path));
+  const revision = html.match(new RegExp('["\\x27]' + path.replace(/[.*+?^$${}()|[\]\\]/g, '\\$&') + '\\?v=(\\d+)["\\x27]'));
+  files[revision ? path + '?v=' + revision[1] : path] = hash(read(path));
 }
 const sw = read('sw.js', 'utf8')
   .split('const PREFIX=')[1]
-  .replace(/CACHE=PREFIX\+'[^']+'/, "CACHE=PREFIX+'8.0-" + hash(JSON.stringify(files)).slice(0, 16) + "'");
+  .replace(/CACHE=PREFIX\+'[^']+'/, "CACHE=PREFIX+'8.1-" + hash(JSON.stringify(files)).slice(0, 16) + "'");
 write('sw.js', 'const FILES=' + JSON.stringify(files, null, 2) + ';\nconst PREFIX=' + sw);
 console.log(Object.keys(files).length, 'offline resources');
