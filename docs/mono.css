@@ -1,0 +1,606 @@
+/*
+ * MONO 8.1 / application design system
+ * Theme adapters are separate from component rules. Geometry for gestures, drag,
+ * safe areas, dialogs and scroll is owned by the existing application styles.
+ * This sheet owns visual tokens and their mapping to the existing markup.
+ */
+:root {
+  --mono-bg: var(--bg);
+  --mono-surface: var(--surface);
+  --mono-elevated: var(--raised);
+  --mono-text: var(--text);
+  --mono-muted: var(--muted);
+  --mono-line: color-mix(in srgb, var(--text) 14%, transparent);
+  --mono-accent: var(--accent);
+  --mono-accent-on: #17191d;
+  --mono-soft: color-mix(in srgb, var(--mono-accent) 11%, var(--mono-surface));
+  --mono-focus: color-mix(in srgb, var(--mono-accent) 83%, var(--mono-text));
+  --mono-glass: color-mix(in srgb, var(--mono-bg) 84%, transparent);
+  --mono-lens: color-mix(in srgb, var(--mono-accent) 17%, var(--mono-elevated));
+  --mono-dim: #0a0c137a;
+  --mono-shadow: 0 10px 38px #0003;
+  --mono-r-sm: 10px;
+  --mono-r: 14px;
+  --mono-r-lg: 18px;
+  --mono-pad: clamp(14px, 3.7vw, 22px);
+  --mono-gap: 12px;
+  --mono-hit: 44px;
+  --mono-ease: cubic-bezier(.2,.75,.25,1);
+  --mono-tap: 145ms;
+  --mono-enter: 240ms;
+  --mono-ui: 14px;
+  --mono-h2: clamp(23px, 5vw, 31px);
+  --mono-h3: clamp(17px, 3.4vw, 20px);
+  --mono-caption: 13px;
+  /* Compatibility aliases for layout CSS and non-MONO themes. */
+  --radius: var(--mono-r-lg);
+  --control: var(--mono-r-sm);
+  --caption: var(--mono-caption);
+  --heading: var(--mono-h2);
+  --section: var(--mono-h3);
+  --ease: var(--mono-ease);
+  --silk: var(--mono-ease);
+  --quick: var(--mono-tap);
+  --enter: var(--mono-enter);
+}
+:root[data-theme='mono-dark'] {
+  color-scheme: dark;
+  --bg: #141517;
+  --surface: #1b1d20;
+  --raised: #25272b;
+  --text: #f1f2f4;
+  --muted: #b1b5bd;
+  --accent: #bdc9dc;
+  --lens: #c5d1e3;
+  --paper: #d6dce5;
+  --ink: #1b2028;
+  --line: #ffffff23;
+  --danger: #f4ada7;
+  --shade: #4f5867;
+  --flare: #838c99;
+  --petal: #a9b2c0;
+  --dock-bg: var(--mono-glass);
+}
+:root[data-theme='mono-light'] {
+  color-scheme: light;
+  --bg: #f5f5f3;
+  --surface: #fff;
+  --raised: #eceef0;
+  --text: #20232a;
+  --muted: #59616f;
+  --accent: #405f96;
+  --lens: #566f92;
+  --paper: #dce5f2;
+  --ink: #201f2a;
+  --line: #20232a23;
+  --danger: #a33632;
+  --shade: #8c99ac;
+  --flare: #a2b1c6;
+  --petal: #c3d0df;
+  --dock-bg: var(--mono-glass);
+}
+:root:is([data-theme='mono-light'], [data-theme='light'], [data-theme='sand']) {
+  --mono-accent-on: #fff;
+  --mono-shadow: 0 10px 32px #18263223;
+  --mono-dim: #1b22356e;
+}
+html[data-theme][data-backdrop='true']:not([data-theme='custom']) body::before {
+  opacity: .30;
+}
+html[data-theme][data-backdrop='true']:is([data-theme='mono-dark'],[data-theme='mono-light']) body::before {
+  background: none;
+  opacity: 0;
+}
+html[data-theme] :is(body,button,input,select,textarea) {
+  letter-spacing: -.012em;
+}
+body {
+  background-color: var(--mono-bg);
+  color: var(--mono-text);
+  line-height: 1.47;
+}
+html :focus-visible {
+  outline: 2px solid var(--mono-focus);
+  outline-offset: 2px;
+}
+#nova-content:not([data-page='intelligence']) :is(h2,h3,h4,strong) {
+  letter-spacing: -.025em;
+}
+#nova-content :is(.ws-heading,.v2-page-heading,.study-top,.bm342-settings,.daily-date,.identity,.ws-subject-header) h2,
+#nova-content .v2-study-body > .section-head:first-child h2 {
+  font-size: var(--mono-h2);
+  font-weight: 680;
+  line-height: 1.15;
+}
+#nova-content .section-head h2,
+#nova-content :is(.study-groups,.flow-settings-list,.agenda .native-card-head) h3 {
+  font-size: var(--mono-h3);
+  font-weight: 680;
+}
+#nova-content :is(.quiet,.muted,.sub,.small,.v2-empty,.ws-empty) {
+  color: var(--mono-muted);
+}
+:where(#nova-content:not([data-page='intelligence']), #nova-sheet, #bm-desktop, .smart-dialog) .icon {
+  width: 20px;
+  height: 20px;
+}
+
+/* Shared surfaces, including sections without their own pages (materials,
+ * notes, controls, calendar and subject details). */
+#nova-content :is(.planner > .panel,.flow-settings-list,.flow-setting-body,.task-aside,.study-tools,.ws-manage,
+  .subject-detail-hero,.subject-detail-section,.course-card,.hub-next,.note-card,.q-card,.focus-panel,
+  .smart-ticket,.archive-note,.hamster-skin-card,.tg-fun-card,.tg-game,.tg-horoscope .horoscope-panel),
+#nova-content .panel:not(.subject,.tg-game,.horoscope-panel,.flow-setting-body .panel),
+#nova-content #score-list .subject {
+  background: var(--mono-surface);
+  border: 1px solid var(--mono-line);
+  border-radius: var(--mono-r-lg);
+  box-shadow: none;
+  color: var(--mono-text);
+}
+#nova-content :is(.panel,.flow-setting-body,.flow-settings-list,.course-card,.note-card,.q-card,.focus-panel) {
+  --pad: var(--mono-pad);
+}
+#nova-content :is(.hub-row,.list-row,.subject-book-row,.subject-detail-row,.ws-row,.due-picks button) {
+  border-radius: var(--mono-r);
+  color: var(--mono-text);
+}
+#nova-content :is(.hub-icon,.directory > i,.flow-setting-row i,.list-row .symbol) {
+  border-radius: var(--mono-r-sm);
+  background: var(--mono-soft);
+  color: var(--mono-accent);
+}
+#nova-content :is(.hub-menu,.study-groups section:not(:first-child) .v2-study-menu,.profile-actions) .directory {
+  border-radius: var(--mono-r);
+  box-shadow: none;
+}
+#nova-content .study-groups .prism {
+  color: var(--mono-text);
+  background: var(--mono-surface);
+  border: 1px solid var(--mono-line);
+  border-radius: var(--mono-r-lg);
+  box-shadow: none;
+}
+#nova-content .study-groups .prism :is(strong,b,small,.icon) {
+  color: inherit;
+}
+#nova-content .study-groups .prism small {
+  color: var(--mono-muted);
+}
+#nova-content .study-groups .prism::before,
+#nova-content .study-groups .prism::after {
+  display: none;
+}
+#nova-content :is(.library-grid,.subject-stat-grid,.task-workspace,.ws-subject-content,.study-groups,.profile-actions) {
+  gap: var(--mono-gap);
+}
+#nova-content :is(.task-group,.archive-note) {
+  border-color: var(--mono-line);
+}
+#nova-content .v2-task-row {
+  border-radius: var(--mono-r);
+  border: 1px solid var(--mono-line);
+  background: var(--mono-surface);
+}
+#nova-content .v2-task-row .v2-check {
+  border-color: var(--mono-muted);
+  background: var(--mono-surface);
+  color: var(--mono-text);
+}
+#nova-content .v2-task-row .v2-check.is-done {
+  border-color: var(--mono-accent);
+  background: var(--mono-accent);
+  color: var(--mono-accent-on);
+}
+#nova-content :is(.v2-empty,.empty,.ws-empty) {
+  border-color: var(--mono-line);
+  border-radius: var(--mono-r);
+  background: var(--mono-surface);
+}
+#nova-content .exam-row {
+  color: var(--mono-text);
+  background: var(--mono-surface);
+  border: 1px solid var(--mono-line);
+  border-radius: var(--mono-r);
+  padding: 12px;
+}
+#nova-content .exam-stamp {
+  background: var(--mono-soft);
+  color: var(--mono-accent);
+  border-radius: var(--mono-r-sm);
+}
+#nova-content .exam-row > span:nth-child(2) > strong {
+  font-size: 16px;
+}
+#nova-content .pure-study-summary,
+#nova-content .hub-summary,
+#nova-content [data-study='scores'] .metrics {
+  background: var(--mono-surface);
+  color: var(--mono-text);
+  --text: var(--mono-text);
+  --muted: var(--mono-muted);
+  --accent: var(--mono-accent);
+  border: 1px solid var(--mono-line);
+  border-radius: var(--mono-r-lg);
+}
+#nova-content :is(.exam-link,.exam-link h2,.hub-number,[data-study='scores'] .metric) {
+  color: var(--mono-text);
+}
+#nova-content :is(.hub-number,[data-study='scores'] .metric strong) {
+  font-size: clamp(27px, 6vw, 34px);
+}
+#nova-content .pure-ready {
+  color: var(--mono-text);
+  background: radial-gradient(closest-side, var(--mono-surface) 86%, transparent 88%),
+    conic-gradient(var(--mono-accent) var(--ready), var(--mono-line) 0);
+}
+#nova-content .hub-segment {
+  background: var(--mono-elevated);
+  color: var(--mono-text);
+  border-radius: var(--mono-r);
+}
+#nova-content .hub-summary .hub-segment::before {
+  background: var(--mono-accent);
+}
+#nova-content .hub-summary .hub-segment button[aria-pressed='false'] {
+  color: var(--mono-text);
+}
+#nova-content .hub-summary .hub-segment button[aria-pressed='true'] {
+  color: var(--mono-accent-on);
+}
+#nova-content #score-list .subject .symbol {
+  background: color-mix(in srgb, var(--course) 14%, var(--mono-elevated));
+  color: var(--mono-text);
+  border-radius: var(--mono-r-sm);
+}
+
+/* Timeline Glass: keep the schedule's indicators, week ruler, gestures and
+ * active clock; replace colored panels with tinted edges and shared surfaces. */
+#nova-content .ws-calendar {
+  border-color: var(--mono-line);
+}
+#nova-content .v2-days .v2-day,
+#nova-content .ws-week-column,
+#nova-content .ws-week-lesson,
+#nova-content .ws-break {
+  color: var(--mono-text);
+  border-color: var(--mono-line);
+  border-radius: var(--mono-r-sm);
+}
+#nova-content .v2-days .v2-day {
+  background: var(--mono-surface);
+}
+#nova-content .v2-days .v2-day.is-current,
+#nova-content .ws-selected .ws-week-title {
+  background: var(--mono-accent);
+  color: var(--mono-accent-on);
+}
+#nova-content .ws-schedule .v2-day.is-current :is(strong,span) {
+  color: var(--mono-accent-on);
+}
+#nova-content .ws-schedule .v2-lesson-info,
+#nova-content .ws-schedule .v2-lesson.is-live .v2-lesson-info {
+  border-radius: var(--mono-r);
+  background: var(--mono-surface);
+  border: 1px solid var(--mono-line);
+  color: var(--mono-text);
+  box-shadow: none;
+}
+#nova-content .ws-schedule .v2-lesson.is-live .v2-lesson-info {
+  background: color-mix(in srgb, var(--lesson-color,var(--mono-accent)) 9%, var(--mono-surface));
+  border-color: color-mix(in srgb, var(--lesson-color,var(--mono-accent)) 45%, var(--mono-line));
+}
+#nova-content .ws-schedule .v2-lesson.is-live .v2-lesson-info {
+  --text: var(--mono-text);
+  --muted: var(--mono-muted);
+}
+#nova-content .ws-schedule .v2-lesson.is-live .v2-lesson-info::after {
+  display: none;
+}
+#nova-content .ws-schedule .v2-lesson-info h4 {
+  color: var(--mono-text);
+}
+#nova-content .ws-schedule .v2-lesson-info :is(p,.v2-lesson-top) {
+  color: var(--mono-muted);
+}
+#nova-content .v2-lesson-top b {
+  background: var(--mono-soft);
+  color: var(--mono-accent);
+  border-radius: var(--mono-r-sm);
+}
+#nova-content .tg-progress {
+  background: var(--mono-line);
+}
+#nova-content .tg-progress i {
+  background: var(--mono-accent);
+}
+#nova-content :is(.v2-timeline,.ws-week-grid,.ws-calendar) {
+  touch-action: pan-y;
+}
+#nova-content .ws-week-grid {
+  touch-action: auto; /* Keep native horizontal overflow for dense full-week grids. */
+}
+#nova-content .v2-days {
+  --scroll-overhang: 8px;
+  scrollbar-width: thin;
+  scroll-padding-inline: var(--scroll-overhang);
+}
+
+/* Shared interaction states, forms and dialogs. Chat consumes the same
+ * tokens through its own component sheet so its composer keeps its geometry. */
+html body :is(.sheet,.smart-dialog,#bm34-search) {
+  background: var(--mono-surface);
+  color: var(--mono-text);
+  border-color: var(--mono-line);
+  border-radius: var(--mono-r-lg);
+  box-shadow: var(--mono-shadow);
+}
+html body :is(.sheet,.smart-dialog,#bm34-search) h2 {
+  font-size: clamp(21px, 4.5vw, 26px);
+  font-weight: 680;
+  letter-spacing: -.027em;
+}
+html body .sheet-backdrop,
+html body dialog:not(#tg-pass,#ai-dialog)::backdrop {
+  background: var(--mono-dim);
+}
+html body :is(.btn,.context-back),
+#nova-content :is(.native-head-actions button,.native-card-head > button,.month-toggle,.v2-today) {
+  color: var(--mono-text);
+  border: 1px solid var(--mono-line);
+  background: var(--mono-elevated);
+  border-radius: var(--mono-r-sm);
+  min-height: var(--mono-hit);
+  font-size: var(--mono-ui);
+  font-weight: 590;
+  box-shadow: none;
+}
+html body .btn.primary,
+html body #nova-content :is(.v2-add,.desk-add),
+#nova-content .month-toggle[aria-expanded='true'] {
+  color: var(--mono-accent-on);
+  background: var(--mono-accent);
+  border-color: transparent;
+}
+html body .btn.danger {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 8%, var(--mono-surface));
+  border-color: color-mix(in srgb, var(--danger) 23%, var(--mono-line));
+}
+#nova-content :is(.ws-segments,.v2-segments,.bm34-segments,.ws-subject-tabs) button {
+  color: var(--mono-text);
+  background: var(--mono-surface);
+  border: 1px solid var(--mono-line);
+  border-radius: var(--mono-r-sm);
+  min-height: var(--mono-hit);
+}
+#nova-content :is(.ws-segments,.v2-segments,.bm34-segments,.ws-subject-tabs) :is(.ws-active,.selected,[aria-pressed='true']) {
+  color: var(--mono-accent);
+  background: var(--mono-soft);
+  border-color: color-mix(in srgb, var(--mono-accent) 35%, var(--mono-line));
+}
+html body :is(main:not([data-page='intelligence']),.sheet,dialog:not(#ai-dialog,#tg-pass))
+  :is(input:not([type='checkbox'],[type='radio'],[type='range'],[type='file'],[type='color']),select,textarea) {
+  color: var(--mono-text);
+  background: var(--mono-elevated);
+  border: 1px solid var(--mono-line);
+  border-radius: var(--mono-r-sm);
+  box-shadow: none;
+  min-height: var(--mono-hit);
+  font-size: 16px; /* prevents viewport zoom on iPhone */
+}
+html body :is(main:not([data-page='intelligence']),.sheet,dialog:not(#ai-dialog,#tg-pass))
+  :is(input,textarea)::placeholder {
+  color: var(--mono-muted);
+}
+html body :is(main:not([data-page='intelligence']),.sheet,dialog:not(#ai-dialog,#tg-pass))
+  :is(input,textarea,select):focus-visible {
+  outline: 2px solid var(--mono-focus);
+  outline-offset: 2px;
+}
+:where(#nova-content,.sheet,.smart-dialog) :is(input[type='checkbox'],input[type='range'], input[type='radio']) {
+  accent-color: var(--mono-accent);
+}
+#nova-content :is(.bm-switch,.tg-switch) {
+  background-color: var(--mono-elevated);
+  border-color: var(--mono-line);
+}
+#nova-content :is(.bm-switch,.tg-switch)[aria-checked='true'] {
+  background-color: var(--mono-soft);
+  border-color: color-mix(in srgb, var(--mono-accent) 58%, var(--mono-line));
+}
+#nova-content :is(.bm-switch,.tg-switch)[aria-checked='true'] i {
+  color: var(--mono-accent-on);
+  background: var(--mono-accent);
+}
+html body :is(.toast,#bm34-undo,.release-alert,.dock-quick,.flow-mode-menu) {
+  color: var(--mono-text);
+  background: var(--mono-elevated);
+  border: 1px solid var(--mono-line);
+  border-radius: var(--mono-r);
+  box-shadow: var(--mono-shadow);
+}
+html body :is(.toast,#bm34-undo,.release-alert) {
+  font-size: var(--mono-ui);
+}
+#nova-content .theme-grid .theme-choice {
+  color: var(--mono-text);
+  background: var(--mono-surface);
+  border: 1px solid var(--mono-line);
+  border-radius: var(--mono-r);
+}
+#nova-content .theme-grid .theme-choice.selected {
+  background: var(--mono-soft);
+  border-color: var(--mono-accent);
+}
+#nova-content .theme-grid .theme-swatch {
+  border-radius: var(--mono-r-sm);
+  min-height: 42px;
+  border: 1px solid var(--mono-line);
+}
+#nova-content .theme-grid .swatch-mono-dark {
+  background: #1b1d20;
+  color: #d6dce5;
+}
+#nova-content .theme-grid .swatch-mono-light {
+  background: #f5f5f3;
+  color: #405f96;
+}
+
+/* Profile and pass. The QR photo keeps its native colors and a white
+ * surround; only the chrome is themed. */
+#nova-content .identity .portrait {
+  background: var(--mono-elevated);
+  color: var(--mono-text);
+  box-shadow: 0 0 0 4px var(--mono-surface), 0 0 0 5px var(--mono-line);
+}
+#nova-content .entry-ticket {
+  background: var(--mono-soft);
+  color: var(--mono-text);
+  border: 1px solid var(--mono-line);
+  border-radius: var(--mono-r-lg);
+}
+#nova-content .entry-ticket::before {
+  display: none;
+}
+#nova-content .entry-ticket > span {
+  background: var(--mono-elevated);
+  color: var(--mono-accent);
+  border-radius: var(--mono-r);
+}
+#nova-content .entry-ticket small {
+  color: var(--mono-muted) !important; /* replaces an inherited !important */
+}
+#tg-pass {
+  background: var(--mono-bg);
+  color: var(--mono-text);
+}
+#tg-pass :is(.tg-pass-close,#pick-pass,#delete-pass) {
+  background: var(--mono-elevated);
+  color: var(--mono-text);
+  border: 1px solid var(--mono-line);
+}
+#tg-pass footer small {
+  color: var(--mono-muted);
+}
+#tg-pass .tg-pass-body img {
+  background: #fff; /* QR scanner quiet zone */
+  border-radius: var(--mono-r-sm);
+}
+#nova-content .tg-game .hamster-button {
+  border-color: var(--mono-line);
+}
+#nova-content .tg-wardrobe .equipped {
+  background: var(--mono-soft);
+  border-color: var(--mono-accent);
+}
+#nova-content .tg-horoscope .horoscope-message {
+  background: var(--mono-soft);
+  color: var(--mono-text);
+  border-radius: var(--mono-r);
+}
+#nova-content .tg-horoscope .zodiac-orbit {
+  background: var(--mono-elevated);
+  border-color: var(--mono-line);
+}
+#nova-content :is(.fun-intro,.tg-fun-card,.tg-ham,.tg-fun-grid) {
+  color: var(--mono-text);
+}
+#nova-content :is(.fun-intro,.tg-ham) h2 {
+  font-size: var(--mono-h2);
+  color: var(--mono-text);
+}
+#nova-content .tg-ham,
+#nova-content .tg-fun-grid button,
+#nova-content .tg-fun-grid button + button {
+  background: var(--mono-soft);
+  color: var(--mono-text);
+  --muted: var(--mono-muted);
+  --text: var(--mono-text);
+}
+#nova-content .tg-fun-grid button + button {
+  background: var(--mono-surface);
+}
+#nova-content .tg-game .hamster-button {
+  box-shadow: none;
+}
+
+/* Nav chrome, not nav geometry: keep original Soft Line artwork, inline
+ * active offset, drag/hold logic, visibility behavior and "+" control. */
+#bm-desktop,
+html[data-theme] #bm-desktop {
+  background: color-mix(in srgb, var(--mono-bg) 91%, var(--mono-surface));
+  border-color: var(--mono-line);
+}
+#bm-desktop button,
+#bm-desktop .flow-rail-lens {
+  border-radius: var(--mono-r-sm);
+}
+#bm-desktop button.selected {
+  color: var(--mono-accent);
+}
+#bm-desktop .flow-rail-lens {
+  background: var(--mono-soft);
+}
+#bm-desktop .bm-brand > .icon {
+  background: var(--mono-soft);
+  color: var(--mono-accent);
+  border-radius: var(--mono-r-sm);
+}
+@media (max-width: 959px) {
+  html[data-theme] #nova-nav :is(.nav,.dock-plus) {
+    border-color: var(--mono-line);
+    background: var(--mono-glass);
+    box-shadow: 0 3px 14px #0002;
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+  html[data-theme] #nova-nav .nav {
+    grid-template-columns: repeat(5, minmax(0,1fr));
+  }
+  html[data-theme] #nova-nav .dock-plus {
+    color: var(--mono-text);
+  }
+  html[data-theme] #nova-nav .nav button {
+    color: var(--mono-muted);
+  }
+  html[data-theme] #nova-nav .nav button:is(.active,.drag-hover) {
+    color: var(--mono-accent);
+  }
+  html[data-theme] #nova-nav .nav .nav-indicator {
+    width: calc((100% - 8px) / 5);
+    background: linear-gradient(160deg, #ffffff22, #ffffff00 70%), var(--mono-lens);
+    border: 1px solid var(--mono-line);
+    box-shadow: inset 0 1px 1px #ffffff1f;
+    pointer-events: none;
+  }
+  html[data-theme] #nova-nav .nav:not(.nav-dragging) .nav-indicator {
+    transition: transform 320ms var(--mono-ease), scale 150ms var(--mono-ease);
+  }
+  html[data-theme] #nova-nav .nav-dragging .nav-indicator {
+    transition: scale 150ms var(--mono-ease);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :where(#nova-content:not([data-page='intelligence']),.sheet,.smart-dialog)
+    :is(.btn,.icon-btn,.directory,.v2-task-row,.exam-row,.theme-choice,.course-card) {
+    transition: border-color var(--mono-tap) var(--mono-ease),
+      background-color var(--mono-tap) var(--mono-ease), color var(--mono-tap) var(--mono-ease),
+      scale var(--mono-tap) var(--mono-ease);
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  #nova-content :is(.course-card,.v2-task-row,.exam-row,.theme-choice):hover,
+  html body :is(.sheet,.smart-dialog) .btn:not(.primary,.danger):hover {
+    border-color: color-mix(in srgb, var(--mono-accent) 32%, var(--mono-line));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme] #nova-nav :is(.nav-indicator,.nav,.dock-plus,.dock-handle) {
+    transition-duration: 1ms;
+  }
+  #nova-content:not([data-page='intelligence']) :is(.page-enter,.returning,.moment-bar i) {
+    animation-duration: 1ms;
+    transition-duration: 1ms;
+  }
+}

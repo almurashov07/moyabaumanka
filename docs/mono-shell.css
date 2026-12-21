@@ -1,0 +1,184 @@
+/* MONO shell: dashboard composition, gesture-safe panes and chrome hierarchy.
+   Component appearance and all color tokens live in mono.css. */
+#nova-content .mono-mast {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  column-gap:12px;
+  row-gap:14px;
+  margin:0 0 2px;
+  padding:0 0 12px;
+  border-bottom:1px solid var(--mono-line);
+}
+#nova-content .mono-mast .mono-brand { min-width:0; }
+#nova-content .mono-mast .mono-brand h2 {
+  margin:0;
+  color:var(--mono-text);
+  font-size:clamp(19px,4.6vw,27px);
+  font-weight:760;
+  line-height:1.18;
+  letter-spacing:-.047em;
+  overflow-wrap:anywhere;
+}
+#nova-content .mono-mast .mono-brand p {
+  display:flex;align-items:center;flex-wrap:wrap;gap:3px 9px;
+  color:var(--mono-muted);font-size:12px;line-height:1.2;margin:5px 0 0;
+}
+#nova-content .mono-mast .mono-brand p button {
+  border:0;background:none;color:inherit;font:inherit;min-height:30px;padding:0;
+}
+#nova-content .mono-mast .mono-brand p button::before {content:'·';margin-right:8px;}
+#nova-content .mono-mast .mono-weather {display:inline-flex;align-items:center;gap:3px;white-space:nowrap;}
+#nova-content .mono-mast .mast-actions {
+  display:flex;grid-area:auto;align-items:center;justify-content:flex-end;gap:5px;padding:0;
+}
+#nova-content .mono-mast .mast-actions :is(.icon-btn, .native-profile) {
+  flex:none;inline-size:44px;block-size:44px;min-inline-size:44px;
+  border:1px solid var(--mono-line);border-radius:var(--mono-r-sm);
+  background:var(--mono-surface);color:var(--mono-text);margin:0;
+}
+#nova-content .mono-mast .native-profile img {width:100%;height:100%;object-fit:cover;}
+#nova-content .mono-mast .native-profile {display:grid;place-items:center;overflow:hidden;padding:0;}
+#nova-content .mono-mast .native-profile span {font-size:15px;font-weight:750;}
+#nova-content .mono-mast .mast-actions .pure-mobile-tools {display:none}
+#nova-content .mono-mast > .mono-modes,
+#nova-content .study-top > .mono-modes {grid-column:1/-1;}
+#nova-content .study-top:has(.mono-modes) {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;}
+#nova-content .mono-modes {
+  display:grid;grid-auto-columns:1fr;grid-auto-flow:column;gap:3px;
+  padding:3px;inline-size:min(100%,265px);
+  border:1px solid var(--mono-line);border-radius:calc(var(--mono-r-sm) + 3px);background:var(--mono-surface);
+}
+#nova-content .mono-modes button {
+  min-inline-size:0;min-block-size:37px;border:0;border-radius:var(--mono-r-sm);
+  background:transparent;color:var(--mono-muted);font-size:13px;font-weight:670;
+  padding:4px 12px;cursor:pointer;
+}
+#nova-content .mono-modes button[aria-pressed=true] {background:var(--mono-elevated);color:var(--mono-text);}
+#nova-content .mono-session-exit {grid-column:1/-1;justify-self:start;}
+#nova-content .panorama > .mono-mast,
+#nova-content .panorama > .mono-aura-entry,
+#nova-content .panorama:not(.session-home) > .moment {grid-column:1/-1;}
+#nova-content .panorama:not(.session-home) > .duo {
+  grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;
+}
+#nova-content .panorama:not(.session-home) > .duo .prism {
+  min-height:76px;display:grid;grid-template: auto auto / minmax(0,1fr) auto;align-content:center;
+  align-items:center;gap:1px 8px;text-align:left;padding:10px 13px;overflow:hidden;
+}
+#nova-content .panorama:not(.session-home) > .duo .prism b {grid-area:1/1;font-size:14px;}
+#nova-content .panorama:not(.session-home) > .duo .prism small {
+  grid-area:2/1;font-size:12px;max-width:none;min-width:0;overflow-wrap:anywhere;
+}
+#nova-content .panorama:not(.session-home) > .duo .prism strong {
+  grid-area:1/2/3/3;font-size:clamp(18px,4vw,24px);letter-spacing:-.034em;line-height:1;
+}
+#nova-content .panorama:not(.session-home) > .duo .prism .tile-arrow {display:none;}
+#nova-content .panorama > .moment:not(.bm34-collapsed) {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  grid-template-rows:auto auto auto auto;
+  gap:8px 12px;
+  border:1px solid var(--mono-line);border-radius:var(--mono-r-lg);
+  min-height:unset;padding:clamp(16px,4vw,25px);
+}
+#nova-content .panorama > .moment:not(.bm34-collapsed) .native-live-title {
+  grid-area:1/1/2/3;justify-self:start;margin:0;padding:0;
+}
+#nova-content .panorama > .moment:not(.bm34-collapsed) .native-live-title > span {
+  display:inline-flex;align-items:center;font-size:12px;line-height:1.2;margin:0;
+}
+#nova-content .panorama > .moment:not(.bm34-collapsed) .moment-copy {
+  grid-area:2/1/3/2;position:static;margin:0;padding:2px 0;
+  align-self:center;min-width:0;max-width:none;text-align:left;
+}
+#nova-content .panorama > .moment:not(.bm34-collapsed) .moment-copy h3 {
+  font-size:clamp(20px,5.4vw,33px);margin:0 0 5px;line-height:1.1;overflow-wrap:anywhere;
+}
+#nova-content .panorama > .moment:not(.bm34-collapsed) .moment-meta {
+  display:flex;flex-wrap:wrap;gap:3px 12px;margin:0;font-size:12px;
+}
+#nova-content .panorama > .moment:not(.bm34-collapsed) .moment-meta > span {display:inline-flex;gap:4px;align-items:center;}
+#nova-content .panorama > .moment:not(.bm34-collapsed) .moment-time {
+  position:static;grid-area:2/2/3/3;min-width:0;width:auto;text-align:right;
+  align-self:center;white-space:nowrap;margin:0;padding:0;
+}
+#nova-content .panorama > .moment:not(.bm34-collapsed) .moment-time strong {
+  font-size:clamp(22px,6vw,43px);line-height:1;font-weight:690;font-variant-numeric:tabular-nums;letter-spacing:-.055em;
+}
+#nova-content .panorama > .moment .moment-time small {display:block;margin-top:4px;font-size:11px;}
+#nova-content .panorama > .moment .moment-bar {
+  position:static;grid-area:3/1/4/3;height:3px;width:100%;margin:3px 0;
+  border-radius:9px;overflow:hidden;
+}
+#nova-content .panorama > .moment .moment-bar i {transition:width 850ms linear;}
+#nova-content .panorama > .moment .moment-bar[hidden] {display:none;}
+#nova-content .panorama > .moment .moment-due {position:static;grid-area:4/1/5/3;justify-self:start;min-height:34px;margin:0;}
+#nova-content .panorama > .moment .moment-open {position:static;grid-area:3/1/4/3;justify-self:start;margin:0;}
+#nova-content .panorama > .moment > .bm34-fold {z-index:2;}
+#nova-content .mono-aura-entry {
+  display:grid;grid-template-columns:43px minmax(0,1fr) auto;align-items:center;gap:13px;
+  text-align:left;min-width:0;min-height:67px;padding:10px 15px;
+  background:var(--mono-surface);color:var(--mono-text);
+  border:1px solid var(--mono-line);border-radius:var(--mono-r);
+}
+#nova-content .mono-aura-entry span:nth-child(2) {display:grid;gap:2px;min-width:0;}
+#nova-content .mono-aura-entry strong {font-size:15px;font-weight:730;line-height:1.23;}
+#nova-content .mono-aura-entry small {font-size:12px;line-height:1.28;color:var(--mono-muted);}
+#nova-content .mono-aura-entry > svg {color:var(--mono-muted);}
+#nova-content .mono-silver-orb {
+  display:block;position:relative;inline-size:40px;block-size:40px;border-radius:50%;overflow:hidden;
+  background:radial-gradient(circle at 35% 29%,#eff2f5 0,#c5cbd3 20%,#818c9b 50%,#383e46 77%,#a8b3c2 100%);
+  border:1px solid #dce2ec7d;
+}
+#nova-content .mono-silver-orb::after {
+  content:'';position:absolute;inset:10px -3px 12px;border:1px solid #f0f4fa89;border-radius:50%;transform:rotate(-29deg);
+  animation:mono-orbit 4.8s ease-in-out infinite alternate;
+}
+@keyframes mono-orbit {to{transform:rotate(35deg) scaleY(.72);opacity:.55;}}
+html.sleep .mono-silver-orb::after {animation-play-state:paused;}
+#nova-content .agenda-row.mono-class-past > :is(time,span) {opacity:.74;}
+#nova-content .agenda-row.mono-class-live {background:var(--mono-soft);}
+#nova-content .v2-schedule :is(.ws-calendar,.v2-timeline) {touch-action:pan-y;}
+@media (max-width:365px) {
+  #nova-content .mono-mast .mast-actions .mono-mast-notify {display:none;}
+  #nova-content .mono-mast .mono-brand p {gap:1px 6px;}
+  #nova-content .mono-aura-entry {padding-inline:11px;gap:9px;}
+}
+@media (prefers-reduced-motion:reduce) {
+  #nova-content .mono-silver-orb::after {animation:none;}
+  #nova-content .panorama > .moment .moment-bar i {transition:none;}
+}
+
+/* Replace the former panorama artwork/hero and stats paint at their owning surface.
+   The theme changes these tokens, not slot sizes or content. */
+html[data-theme] #nova-content .panorama > .moment,
+html[data-theme] #nova-content .panorama > .duo .prism {
+  background:var(--mono-surface);color:var(--mono-text);
+  border:1px solid var(--mono-line);border-radius:var(--mono-r-lg);
+  box-shadow:none;
+}
+html[data-theme] #nova-content .panorama > .moment:not(.bm34-collapsed)::before,
+html[data-theme] #nova-content .panorama > .moment:not(.bm34-collapsed)::after,
+html[data-theme] #nova-content .panorama > .duo .prism::before,
+html[data-theme] #nova-content .panorama > .duo .prism::after {content:none;background:none;}
+html[data-theme] #nova-content .panorama:not(.session-home) > .duo .prism {height:auto;min-height:76px;}
+html[data-theme] #nova-content .panorama > .duo .prism :is(b,strong),
+html[data-theme] #nova-content .panorama > .moment :is(.moment-copy h3,.moment-open,.moment-due) {color:var(--mono-text);}
+html[data-theme] #nova-content .panorama > .duo .prism small,
+html[data-theme] #nova-content .panorama > .moment :is(.moment-meta,.moment-copy p,.moment-time small) {color:var(--mono-muted);}
+html[data-theme] #nova-content .panorama > .moment .moment-time strong {color:var(--mono-accent);}
+html[data-theme] #nova-content .panorama > .moment .native-live-title > span {
+  background:var(--mono-soft);color:var(--mono-accent);border:0;padding:5px 8px;
+}
+html[data-theme] #nova-content .panorama > .moment .native-live-title > span::before {background:currentColor;box-shadow:none;}
+html[data-theme] #nova-content .panorama > .moment :is(.moment-open,.moment-due) {
+  background:var(--mono-elevated);border:1px solid var(--mono-line);border-radius:var(--mono-r-sm);
+}
+html[data-theme] #nova-content .panorama > .moment .moment-bar {background:var(--mono-line);}
+html[data-theme] #nova-content .panorama > .moment .moment-bar i {background:var(--mono-accent);box-shadow:none;}
+#nova-content .mono-mast .mono-brand p span:first-child {text-transform:capitalize;}
+@media (max-width:480px) {
+  html[data-theme] #nova-content .panorama > .moment:not(.bm34-collapsed) .moment-copy h3 {overflow-wrap:normal;word-break:normal;font-size:clamp(17px,5vw,23px);}
+  html[data-theme] #nova-content .panorama > .moment:not(.bm34-collapsed) .moment-copy {min-width:0;}
+}

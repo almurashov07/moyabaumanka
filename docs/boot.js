@@ -1,5 +1,5 @@
 try {
-  document.documentElement.dataset.theme = localStorage.getItem('nova_theme') || 'aura-violet';
+  document.documentElement.dataset.theme = localStorage.getItem('nova_theme') || 'mono-dark';
 } catch {}
 setTimeout(() => {
   const box = document.querySelector('.startup');
