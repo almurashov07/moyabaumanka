@@ -6,7 +6,7 @@ const FILES={
   "campus-art.jpg": "fcb8f108b18bd32876e9928027bd93b09725a15766eef566df68764824fee249",
   "chibis.jpeg": "f838ab61742d41622050d81f6a33eb0eda152bad4ff4a446b2032a66fa844839",
   "cloud.js?v=8000": "2a053eb8e562d16e2d559910455eb02c3a8fef99d5ec60c6e8737fc6626c6c18",
-  "config.js?v=8000": "5eabd49dc0a56a8650b68e636310933ee38f6183652f05320f0cf7865dcd4b53",
+  "config.js?v=8000": "cd10298e2664429c563f606bca8724b3153c6360862b8d53496827ec59a12092",
   "features.css?v=8000": "3e9dbe2bc70e9fddcee17fcf48fa7f7c4959a43be186fdc102ccd156c0f89554",
   "fonts/KaTeX_AMS-Regular.woff2": "0cdd387c9590a1a9f9794560022dbb59654a7d86f187aa0c81495ad42d3a7308",
   "fonts/KaTeX_Caligraphic-Bold.woff2": "de7701e42cf1f4cf0b766c03fb27977207eee2f4fd5d76fa82188406da43ea4c",
@@ -36,7 +36,7 @@ const FILES={
   "horoscope.js?v=8000": "53ae654cc800c00b8c96a36460d7fb8656bf49d8ae541cf6f6f95dcf13fd1086",
   "icon-192.png": "305fb5ddc8f7d6002feb81c27f0d521bbc11da6d86f20cf957ccb53726081d3e",
   "icon-512.png": "dfdd3dcf40ef3ef452bb385e7a4d48587cceb7dc2ac1d279051f7554767f13da",
-  "index.html": "34475c4d6753112f3aed0bf8af35de4e7c4d67d9c627ecbbadfdbf152e397516",
+  "index.html": "9b1eec06728727e14bf3152048fd4eaf82be90063bb434cb759b3130c0c95afa",
   "intelligence.css?v=8000": "cb7c68fdfb484485c72e2640add83d576d2f114b1f0cc14c3aee978ce303186d",
   "intelligence.js?v=8000": "47b6e0d6e58c9e38b74d451b77fcf1d4075de86bfa109ae740cf102d65e291e0",
   "katex.css?v=8000": "1a18155222e88777a8ad26099cca6bddb1a5173c3f8e6aecb7904002114c14e1",
@@ -47,7 +47,7 @@ const FILES={
   "pass.js?v=8000": "155c8235feb17dc60640c764845ef2b3ebdec1bd981b55ff03a7a2ebf90abe87",
   "pdf.min.mjs": "522ad2c83bc8a0010e7f0cc60d0892b77c8d2bf2c9702dc12288311d94270f42",
   "pdf.worker.min.mjs": "b4c8353ded0d88d2e2009574a29eb4e0c3ff7e942ecdf51ef5f71566a9667f31",
-  "preview.html": "34475c4d6753112f3aed0bf8af35de4e7c4d67d9c627ecbbadfdbf152e397516",
+  "preview.html": "9b1eec06728727e14bf3152048fd4eaf82be90063bb434cb759b3130c0c95afa",
   "schedule.js?v=8000": "91089eb322492a1751ea2a07b31c175c863422862fd344fd2636f5e25e2a787d",
   "seed.js?v=8000": "7d43c3bcbc3582886d543ec59d5483956bf10f6ee3726608b7b11d0e940c10a8",
   "shershavy.jpeg": "74479f4b8f895aca77825f15c7380cfbbecf1d45aba6f9c1cceb6509e40430fd",
@@ -58,7 +58,7 @@ const FILES={
   "system.css?v=8000": "34787906c3239bc4d47cdc4a519ee1ff35a7ce30c96a8542639b4e4011895ae8",
   "update.js?v=8000": "bca904f0e7ca57cb110730573ef93cbc458b188146cc5816cc2881a261e7d66d"
 };
-const PREFIX='bm-pwa:'+self.registration.scope+':',CACHE=PREFIX+'8.0-3298f745f9b94df0';
+const PREFIX='bm-pwa:'+self.registration.scope+':',CACHE=PREFIX+'8.0-527365b65322108c';
 const local=path=>new URL(path,self.registration.scope).href;
 const urls=new Map(Object.keys(FILES).map(f=>[local(f),f]));
 self.addEventListener('install',event=>event.waitUntil((async()=>{
