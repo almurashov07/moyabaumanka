@@ -16,7 +16,7 @@ class Local(SimpleHTTPRequestHandler):
         if self.path.startswith("/sw") or a[2]!="200":print(self.path,a[2],flush=True)
     def do_GET(self):
         if getattr(self.server,'down',False): self.close_connection=True;return
-        if self.path=='/config.js?v=8000' and network:
+        if self.path in ('/config.js?v=8000','/config.js?v=8100') and network:
             self.send_response(200);self.send_header('Content-Type','text/javascript');self.end_headers()
             self.wfile.write(b'window.AURA_ENDPOINT=location.origin;');return
         if self.path!='/status':return super().do_GET()
@@ -48,9 +48,14 @@ def run(pw,engine):
     global folder,network
     network=False;folder=Path(old).resolve() if old else root/'docs'
     executable=os.getenv('CHROME') if engine=='chromium' else pw.webkit.executable_path
-    br=getattr(pw,engine).launch(executable_path=executable)
-    print(engine,br.version,flush=True)
-    ctx=br.new_context(viewport={'width':390,'height':844},has_touch=True,is_mobile=True)
+    opts=dict(viewport={'width':390,'height':844},has_touch=True,is_mobile=True)
+    profile=None
+    if engine=='webkit':
+        br=None;profile=TemporaryDirectory(prefix='mono-legacy-webkit-')
+        ctx=pw.webkit.launch_persistent_context(profile.name,executable_path=executable,**opts)
+    else:
+        br=pw.chromium.launch(executable_path=executable);ctx=br.new_context(**opts)
+    print(engine,(br or ctx.browser).version if br or ctx.browser else "persistent profile",flush=True)
     pg=ctx.new_page();pg.set_default_timeout(10000)
     errors=[]
     pg.on('pageerror',lambda e: errors.append(str(e)))
@@ -87,11 +92,11 @@ def run(pw,engine):
         folder=root/'docs'
         pg.evaluate("async()=>{let r=await navigator.serviceWorker.ready;await r.update()}")
         L('#update-banner button').first.click()
-        poll("document.title.includes('8.0')")
+        poll("document.title.includes('8.1')")
     visible("#nova-nav")
     assert store()==before,(before,store())
     assert pg.evaluate("async()=>(await BMStore.checkpoint(null,'test')).storage.btasks===localStorage.btasks")
-    assert pg.evaluate("async()=>{const keys=await caches.keys();return keys.some(k=>k.includes('8.0-'))}")
+    assert pg.evaluate("async()=>{const keys=await caches.keys();return keys.some(k=>k.includes('8.1-'))}")
     print('PWA / data OK',flush=True)
     dock('intelligence');visible('#ai-root');wait('Тест')
     pg.wait_for_timeout(450)
@@ -159,7 +164,7 @@ def run(pw,engine):
     pg.mouse.move(x,y);pg.mouse.down();pg.mouse.move(x+.4*nav['width'],y,steps=9);pg.mouse.up()
     visible('#ai-root')
     go('dockmode:study')
-    dock('intelligence');dock('questions');visible('[data-study=questions]')
+    dock('intelligence');go('study:questions');visible('[data-study=questions]')
     for page in ['home','schedule','tasks','profile','settings','calendar','study','controls','pe','fun','hamster','wardrobe','horoscope','nachert','intelligence']:
         go('page:'+page)
         assert L('#nova-content').get_attribute('data-page')==page and len(L('#nova-content').text_content())>10,page
@@ -228,7 +233,8 @@ def run(pw,engine):
         assert frame==L('#ai-root canvas').evaluate('c=>c.toDataURL()')
         assert key not in str(store()) and not errors
         print('mock /stream, stop, 429, malformed, draft, consent, model, HTML OK',flush=True)
-    br.close()
+    if br:br.close()
+    if profile:profile.cleanup()
 if __name__=='__main__':
     folder=root/'docs';network=False
     server=ThreadingHTTPServer(('127.0.0.1',0),Local)
