@@ -1,0 +1,22 @@
+name = "baumanka-aura"
+main = "index.mjs"
+compatibility_date = "2026-06-01"
+workers_dev = true
+preview_urls = false
+[observability]
+enabled = false
+[vars]
+APP_ORIGIN = "https://replace.invalid"
+CF_ACCOUNT = ""
+FREE_ONLY = "off"
+OWN_ORIGIN = ""
+[[ratelimits]]
+name = "EDGE"
+namespace_id = "8027"
+simple = { limit = 20, period = 60 }
+[[durable_objects.bindings]]
+name = "BUDGET"
+class_name = "Budget"
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Budget"]
