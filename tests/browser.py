@@ -115,7 +115,7 @@ def run(pw,engine):
     click('close')
     click('quick:2');wait('42.5');visible('#ai-log article')
     assert 'осталось 42.5' in L('#ai-log').inner_text()
-    click('new');send('Добавь ДЗ по матану на понедельник: выучить формулу Тейлора и решить пять задач')
+    click('new');send('Напомни про ДЗ по матану на понедельник: выучить формулу Тейлора и решить пять задач')
     visible('.ai-draft')
     assert store()['btasks']==before['btasks']
     click('draft:1')
@@ -209,7 +209,7 @@ def run(pw,engine):
         send('объясни');wait('model.invalid');click('confirm')
         poll("document.querySelector('#ai-send').dataset.busy==='false'")
         assert requests[-1]['model']=='own' and requests[-1]['context']=={'material':['Untrusted sample']}
-        send('Добавь задание');click('confirm');visible('.ai-draft')
+        send('Напомни про задание');click('confirm');visible('.ai-draft')
         assert not requests[-1]['context'] and requests[-1]['intent']=='draft'
         click('context')
         L('[data-pref="grant:week"]').check()
