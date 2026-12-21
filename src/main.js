@@ -17,6 +17,7 @@ const shapes = {
   copy: 'M9 9h11v12H9zM5 16H3V3h11v2',
   repeat: 'M20 10a8 8 0 1 0-1 7M20 4v6h-6',
   next: 'M9 6l6 6-6 6',
+  command: 'M5 7l4 5-4 5m7 0h7',
   target: 'M21 12a9 9 0 1 1-9-9M17 12a5 5 0 1 1-5-5M12 12l8-8M17 4h3v3',
   bulb: 'M9 21h6M9 17c0-3-4-3-4-8a7 7 0 0 1 14 0c0 5-4 5-4 8zM12 17v-6l-2-2m2 2 2-2',
 };
@@ -43,7 +44,7 @@ const actions = [
     'Составь план подготовки к ближайшим экзаменам и РК.',
     ['exams', 'controls'],
   ],
-  ['Команды сайта', 'Баллы, пары, задания', 'pencil', 'Какие есть команды?', []],
+  ['Команды сайта', 'Изменить баллы, пары или задания', 'command', 'Какие есть команды?', []],
 ];
 const localHost = location.origin === 'http://127.0.0.1:8789';
 const endpoint = localHost ? location.origin : window.AURA_ENDPOINT || '';
@@ -77,12 +78,12 @@ window.mountIntelligence = (app) => {
  ${btn('new', 'Новый диалог', 'compose')}${btn('settings', 'Настройки AURA', 'tune')}</div>
  <div id="ai-feed" tabindex="0" aria-label="Диалог">
  <div id="ai-welcome"><div id="ai-orbit"><canvas aria-hidden="true"></canvas></div>
- <h1>Привет<span id="ai-name"></span></h1><p>С чего начнём сегодня?</p>
- <div id="ai-actions">${actions.map(([title, hint, k], i) => `<button data-ai="quick:${i}" style="--i:${i}"><i>${icon(k, 22)}</i><span>${title}<small>${hint}</small></span>${icon('next', 16)}</button>`).join('')}</div></div>
+ <h1>Привет<span id="ai-name"></span></h1><p id="ai-prompt">Что сделаем сегодня?</p>
+ <div id="ai-actions" aria-label="Быстрые запросы">${actions.map(([title, hint, k], i) => `<button type="button" data-ai="quick:${i}"><i>${icon(k, 20)}</i><span>${title}<small>${hint}</small></span>${icon('next', 16)}</button>`).join('')}</div></div>
  <div id="ai-log" role="log" aria-live="off"></div></div>
- <div id="ai-bottom"><div id="ai-info"><button data-ai="context">${icon('layers', 15)}<span></span>${icon('next', 13)}</button><button data-ai="settings" id="ai-model"></button></div>
- <button id="ai-file" data-ai="attach" hidden></button>
- <div id="ai-composer">${btn('attach', 'Прикрепить материал', 'attach')}<textarea id="ai-input" rows="1" maxlength="3200" placeholder="Спроси AURA…" aria-label="Сообщение"></textarea>${speech ? btn('voice', 'Голосовой ввод', 'mic') : ''}<button data-ai="send" id="ai-send"></button></div></div>
+ <div id="ai-bottom"><div id="ai-info"><button type="button" data-ai="context">${icon('layers', 15)}<span></span>${icon('next', 13)}</button><button type="button" data-ai="settings" id="ai-model"></button></div>
+ <button type="button" id="ai-file" data-ai="attach" hidden></button>
+ <div id="ai-composer">${btn('attach', 'Прикрепить материал', 'attach')}<textarea id="ai-input" rows="1" maxlength="3200" placeholder="Спроси AURA…" aria-label="Сообщение"></textarea>${speech ? btn('voice', 'Голосовой ввод', 'mic') : ''}<button type="button" data-ai="send" id="ai-send"></button></div></div>
  <div id="ai-notice" role="status" hidden></div>
  <dialog id="ai-dialog" aria-labelledby="ai-title"></dialog>`;
   const $ = (s) => root.querySelector(s),
@@ -196,7 +197,15 @@ window.mountIntelligence = (app) => {
     const m = model();
     root.classList.toggle('static', !p.motion);
     ball.configure(p);
-    $('#ai-name').textContent = app.name()?.trim() ? ', ' + app.name().trim() : '';
+    const name = app.name()?.trim();
+    $('#ai-name').textContent = name ? ', ' + name : '';
+    const prompt = $('#ai-prompt');
+    const hint = navigator.onLine
+      ? p.study
+        ? 'День, задания и баллы. Ты выбираешь, что передавать.'
+        : 'Твой учебный день, вопросы и команды.'
+      : 'Нет сети. Сохранённые диалоги доступны.';
+    if (prompt.textContent !== hint) prompt.textContent = hint;
     $('#ai-status').textContent =
       (!navigator.onLine
         ? 'Офлайн · история доступна'
@@ -236,12 +245,14 @@ window.mountIntelligence = (app) => {
     shadow.value = input.value;
     input.style.height = Math.min(116, Math.max(28, shadow.scrollHeight)) + 'px';
   }
-  function fill(s) {
+  function fill(s, focus = true) {
     input.value = s;
     grow();
     update();
-    input.focus({ preventScroll: true });
-    input.setSelectionRange(s.length, s.length);
+    if (focus) {
+      input.focus({ preventScroll: true });
+      input.setSelectionRange(s.length, s.length);
+    }
   }
   function panel(title, html, kind = '') {
     dlg.className = kind;
@@ -259,7 +270,10 @@ window.mountIntelligence = (app) => {
     }
   };
   dlg.onclick = (e) => {
-    if (e.target === dlg && e.clientX < dlg.getBoundingClientRect().left) dlg.close();
+    if (e.target !== dlg) return;
+    const b = dlg.getBoundingClientRect();
+    if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom)
+      dlg.close();
   };
   const near = () => feed.scrollHeight - feed.scrollTop - feed.clientHeight < 70;
   const bottom = () => (feed.scrollTop = feed.scrollHeight);
@@ -306,14 +320,19 @@ window.mountIntelligence = (app) => {
     body.textContent = m.content;
     if (!user && !m.error) format(body, m.content);
     meta.innerHTML = `<small>${esc(m.source || '')}</small>${btn('copy:' + i, 'Копировать', 'copy')}${user ? btn('edit:' + i, 'Редактировать и отправить снова', 'pencil') : btn('retry:' + i, 'Повторить запрос', 'repeat')}`;
-    if (m.localAction) {
+    if (!user && m.localAction) {
+      el.dataset.result = m.resultKind || (m.undo ? 'saved' : 'note');
       meta.querySelector('[data-ai^=retry]')?.remove();
       if(m.undo){
         const b=document.createElement('button');
-        b.type='button'; b.dataset.ai='undo-action:'+i; b.textContent='Отменить правку';
+        b.type = 'button';
+        b.className = 'ai-undo';
+        b.dataset.ai = 'undo-action:' + i;
+        b.textContent = 'Отменить правку';
         meta.append(b);
       }
     }
+    if (m.error && !user) el.dataset.result = 'error';
     if (!user && m.task) {
       const box = document.createElement('div');
       box.className = 'ai-draft';
@@ -381,6 +400,14 @@ window.mountIntelligence = (app) => {
  <button class="ai-primary" data-ai="view">Проверить данные</button>`,
     );
   }
+  const themeOptions = [
+    ['dark', 'mono-dark', 'MONO Dark', '#303237'],
+    ['light', 'mono-light', 'MONO Light', '#e5e8ed'],
+    ['violet', 'aura-violet', 'Violet', '#b69aff'],
+    ['solar', 'aura-solar', 'Solar', '#ffaa66'],
+    ['ocean', 'aura-ocean', 'Ocean', '#67d8ff'],
+    ['lime', 'aura-lime', 'Lime', '#b3df76'],
+  ];
   function settings() {
     panel(
       'Настройки AURA',
@@ -393,7 +420,7 @@ window.mountIntelligence = (app) => {
  <h3>Диалоги</h3>${toggle('history', 'Хранить новые сообщения на устройстве', p.history)}${toggle('thread', 'Включать предыдущие реплики', p.thread)}
  <p>До шести сообщений из этого чата. В них могут быть старые данные даже из отключённых категорий. Каждый запрос виден перед отправкой.</p>
  <button class="ai-option" data-ai="clear">Удалить всю историю</button>
- <h3>Оформление</h3><div class="ai-themes">${['violet', 'solar', 'ocean', 'lime'].map((k, i) => `<button data-ai="theme:${k}" aria-pressed="${document.documentElement.dataset.theme === 'aura-' + k}"><i style="background:${['#b69aff', '#ffaa66', '#67d8ff', '#b3df76'][i]}"></i>${k}</button>`).join('')}</div>
+ <h3>Оформление</h3><div class="ai-themes">${themeOptions.map(([k, id, name, color]) => `<button type="button" data-ai="theme:${k}" aria-pressed="${document.documentElement.dataset.theme === id}"><i aria-hidden="true" style="background:${color}"></i>${name}</button>`).join('')}</div>
  ${toggle('motion', 'Анимации', p.motion)}${toggle('eco', 'Экономичный режим', p.eco)}
  <details><summary>Конфиденциальность</summary><p>Локальные диалоги доступны всем, у кого есть доступ к этому профилю браузера. Они не входят в резервную копию и Supabase. Удаление чата не удаляет созданные задания. В демо нет отправки в ИИ. Голос может обрабатываться сервисом браузера.</p><p>В сети запрос проходит через твой сервер AURA и выбранную модель. Контекст ограничен ближайшими записями. Передача файлов целиком, QR, фотографий, учётных данных и профиля не предусмотрена. Не вставляй личные данные и секреты в текст. Проверяй вывод модели. Сервис не связан с администрацией МГТУ.</p></details>`,
     );
@@ -443,7 +470,14 @@ window.mountIntelligence = (app) => {
     } catch (e) {
       result={message:'Правка не сохранена. Проверь место на устройстве или обнови страницу.'};
     }
-    const post={role:'assistant',content:result.message,source:'Действия · на устройстве',localAction:true,undo:result.undo};
+    const post = {
+      role: 'assistant',
+      content: result.message,
+      source: 'Действия · на устройстве',
+      localAction: true,
+      resultKind: result.undo || result.undone ? 'saved' : 'note',
+      undo: result.undo,
+    };
     if(result.undone){
       for(const m of chat.messages)if(m.undo===result.undone)m.undo=null;
       log.querySelectorAll('[data-ai^=undo-action]').forEach((b)=>{
@@ -536,10 +570,10 @@ window.mountIntelligence = (app) => {
     if (first && p.motion && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
       canvas.animate(
         [
-          { transform: 'scale(1.7)', opacity: 0.2 },
+          { transform: 'scale(1.12)', opacity: 0.35 },
           { transform: 'scale(1)', opacity: 1 },
         ],
-        { duration: 420, easing: 'ease-out' },
+        { duration: 190, easing: 'cubic-bezier(.22,.72,.2,1)' },
       );
     }
     message(user, chat.messages.length - 1);
@@ -826,7 +860,9 @@ window.mountIntelligence = (app) => {
       return;
     }
     if (a === 'theme') {
-      app.theme('aura-' + k);
+      const theme = themeOptions.find(([key]) => key === k);
+      if (!theme) return;
+      app.theme(theme[1]);
       dlg
         .querySelectorAll('.ai-themes button')
         .forEach((t) => t.setAttribute('aria-pressed', String(t === b)));
@@ -857,7 +893,7 @@ window.mountIntelligence = (app) => {
     if (a === 'quick') {
       const [, , , query, grants] = actions[i];
       if (input.value && !confirm('Заменить текст сообщения?')) return;
-      fill(query);
+      fill(query, i === 1);
       const missing = grants.filter((g) => !p.study || !p.grants.includes(g));
       if (missing.length) {
         if (

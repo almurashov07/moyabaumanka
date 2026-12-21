@@ -19,7 +19,8 @@ export function orb(canvas) {
     py = 0,
     busy = 0,
     slow = false,
-    visible = true;
+    visible = true,
+    silver = true;
   const palettes = {
     'aura-violet': ['362271', '9463ff', 'ff9ee5', '8cdfff'],
     'aura-ocean': ['10337f', '308df8', '5affe2', 'c8faff'],
@@ -28,11 +29,13 @@ export function orb(canvas) {
   };
   let base, colors;
   const unpack = (a) => a.map((v) => [0, 2, 4].map((i) => parseInt(v.slice(i, i + 2), 16)));
+  const offline = unpack(['343a43', '737d8a', '9aa6b5', 'd2dae5']);
+  const error = unpack(['573f43', 'a57577', 'd7a7a5', 'f0d3cc']);
   function palette() {
-    const root = document.documentElement;
-    let a = getComputedStyle(root).getPropertyValue('--accent').trim().slice(1);
-    if (!/^[a-f\d]{6}$/i.test(a)) a = 'aaaaff';
-    base = unpack(palettes[root.dataset.theme] || ['243353', a, 'ffc9de', '9ee8ff']);
+    const theme = document.documentElement.dataset.theme;
+    const tint = palettes[theme];
+    silver = !tint;
+    base = unpack(tint || ['30343a', '7d858f', 'bbc4ce', 'f1f4f7']);
     colors ??= structuredClone(base);
     wake();
   }
@@ -40,7 +43,7 @@ export function orb(canvas) {
     raf = 0;
     if (!active || document.hidden || !visible || paused) return;
     const frozen = still || reduce.matches,
-      mini = canvas.closest('.talking'),
+      mini = canvas.parentElement?.id === 'ai-mini',
       lite = mini || economy || slow;
     if (!frozen && lite && now - last < 31) {
       wake();
@@ -48,17 +51,12 @@ export function orb(canvas) {
     }
     const dt = Math.min(0.06, (now - last) / 1000) || 0.016;
     last = now;
-    const target =
-      mode === 'offline'
-        ? unpack(['243243', '627384', '8792a4', 'b3ced3'])
-        : mode === 'error'
-          ? unpack(['5e2743', 'b64972', 'ffad9e', 'ffe0c5'])
-          : base;
+    const target = mode === 'offline' ? offline : mode === 'error' ? error : base;
     let rgb = colors.map((row, i) =>
       row.map((v, j) => Math.round((colors[i][j] += (target[i][j] - v) * (frozen ? 1 : dt * 4)))).join(','),
     );
     const color = (i, a = 1) => 'rgba(' + rgb[i] + ',' + a + ')';
-    const width = mini ? 110 : Math.round((lite ? 280 : 350) * Math.min(devicePixelRatio, lite ? 1 : 1.75));
+    const width = mini ? 88 : Math.round((lite ? 256 : 320) * Math.min(devicePixelRatio, lite ? 1 : 1.5));
     if (canvas.width !== width) {
       canvas.width = width;
       canvas.height = Math.round(width * 0.76);
@@ -76,7 +74,7 @@ export function orb(canvas) {
     py *= 0.973;
     if (!frozen) t += dt * (0.52 + energy * 1.35);
     c.save();
-    const scale = 1 + 0.026 * s(t * 1.7) + energy * 0.03 * (mode === 'stream' ? s(t * 4) : 1);
+    const scale = 1 + 0.013 * s(t * 1.4) + energy * 0.014 * (mode === 'stream' ? s(t * 3) : 1);
     c.scale(scale, scale);
     function wash(x, y, r, stops) {
       const g = c.createRadialGradient(x, y, 0, x, y, r);
@@ -84,11 +82,12 @@ export function orb(canvas) {
       c.fillStyle = g;
       c.fillRect(x - r, y - r, 2 * r, 2 * r);
     }
-    wash(0, 0, 120, [
-      [0, color(1, 0.68)],
-      [0.67, color(1, 0.22 + energy * 0.14)],
-      [1, color(1, 0)],
-    ]);
+    if (!silver && !mini)
+      wash(0, 0, 106, [
+        [0, color(1, 0.37)],
+        [0.72, color(1, 0.11 + energy * 0.08)],
+        [1, color(1, 0)],
+      ]);
     function orbit(i, front) {
       c.save();
       c.rotate((i ? 0.41 : -0.31) + s(t * 0.4 + i) * 0.13);
@@ -111,15 +110,16 @@ export function orb(canvas) {
       }
       c.restore();
     }
-    if (!mini) {
+    if (!mini && !silver) {
       orbit(0, false);
-      orbit(1, false);
+      if (!lite) orbit(1, false);
     }
     c.save();
     c.beginPath();
-    for (let i = 0; i < 100; i++) {
-      const a = (tau * i) / 100,
-        r = 76 + 2 * s(3 * a + t) + 1.4 * co(4 * a - t * 0.8) + energy * s(5 * a + 2 * t);
+    const points = lite ? 48 : 72;
+    for (let i = 0; i < points; i++) {
+      const a = (tau * i) / points,
+        r = 85 + .85 * s(3 * a + t) + .66 * co(4 * a - t * .8) + energy * .55 * s(5 * a + 2 * t);
       c.lineTo(r * co(a), r * s(a));
     }
     c.closePath();
@@ -129,7 +129,7 @@ export function orb(canvas) {
     c.lineWidth = 1.4;
     c.stroke();
     c.clip();
-    wash(-12 + px, 18 + py, 96, [
+    wash(-12 + px, 18 + py, 102, [
       [0, color(0)],
       [0.56, color(1, 0.61)],
       [0.88, color(2, 0.76)],
@@ -150,7 +150,7 @@ export function orb(canvas) {
       [1, color(1, 0)],
     ]);
     // Stacked translucent curved sheets with different flow directions.
-    for (let i = 0; i < (lite ? 3 : 5); i++) {
+    for (let i = 0; i < (lite ? 2 : 4); i++) {
       c.save();
       c.rotate(-0.63 + 0.42 * i + 0.25 * co(t * 0.58 + i));
       const y = 24 * s(t + i * 1.33),
@@ -169,7 +169,7 @@ export function orb(canvas) {
       c.lineTo(-92, 100);
       c.fillStyle = grad;
       c.fill();
-      for (let j = 0; j < (lite ? 2 : 9); j++) {
+      for (let j = 0; j < (lite ? 2 : 5); j++) {
         curve(j * 2.7);
         c.lineWidth = j ? 0.52 : 1.05;
         c.strokeStyle = color((i % 3) + 1, j ? 0.14 - j * 0.012 : 0.55);
@@ -177,17 +177,17 @@ export function orb(canvas) {
       }
       c.restore();
     }
-    wash(0, 0, 80, [
+    wash(0, 0, 88, [
       [0, '#ffffff00'],
       [0.79, '#ffffff00'],
       [0.94, color(3, 0.23)],
       [1, '#ffffffbb'],
     ]);
     c.restore();
-    if (!mini) {
+    if (!mini && !silver) {
       orbit(0, true);
-      orbit(1, true);
-      for (let i = 0; i < (lite ? 8 : 28); i++) {
+      if (!lite) orbit(1, true);
+      for (let i = 0; i < (lite ? 4 : 10); i++) {
         const a = i * 2.4 + t * 0.075,
           r = 87 + ((i * 19) % 43),
           x = co(a) * r * 1.14,
