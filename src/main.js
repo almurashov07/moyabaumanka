@@ -2,6 +2,7 @@ import { labels, categories, models, valid, taskOK, sensitive, readSSE } from '.
 import { snapshot, localReply, isTask, parseTask } from './study.js';
 import { records, extract } from './history.js';
 import { orb } from './orb.js';
+import { command } from './actions.js';
 
 const shapes = {
   history: 'M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2',
@@ -42,6 +43,7 @@ const actions = [
     'Составь план подготовки к ближайшим экзаменам и РК.',
     ['exams', 'controls'],
   ],
+  ['Команды сайта', 'Баллы, пары, задания', 'pencil', 'Какие есть команды?', []],
 ];
 const localHost = location.origin === 'http://127.0.0.1:8789';
 const endpoint = localHost ? location.origin : window.AURA_ENDPOINT || '';
@@ -304,6 +306,14 @@ window.mountIntelligence = (app) => {
     body.textContent = m.content;
     if (!user && !m.error) format(body, m.content);
     meta.innerHTML = `<small>${esc(m.source || '')}</small>${btn('copy:' + i, 'Копировать', 'copy')}${user ? btn('edit:' + i, 'Редактировать и отправить снова', 'pencil') : btn('retry:' + i, 'Повторить запрос', 'repeat')}`;
+    if (m.localAction) {
+      meta.querySelector('[data-ai^=retry]')?.remove();
+      if(m.undo){
+        const b=document.createElement('button');
+        b.type='button'; b.dataset.ai='undo-action:'+i; b.textContent='Отменить правку';
+        meta.append(b);
+      }
+    }
     if (!user && m.task) {
       const box = document.createElement('div');
       box.className = 'ai-draft';
@@ -426,11 +436,38 @@ window.mountIntelligence = (app) => {
       authBusy = false;
     }
   }
+  function publishLocal(text, operation) {
+    let result;
+    try {
+      result=operation.message?operation:app.auraAction(operation);
+    } catch (e) {
+      result={message:'Правка не сохранена. Проверь место на устройстве или обнови страницу.'};
+    }
+    const post={role:'assistant',content:result.message,source:'Действия · на устройстве',localAction:true,undo:result.undo};
+    if(result.undone){
+      for(const m of chat.messages)if(m.undo===result.undone)m.undo=null;
+      log.querySelectorAll('[data-ai^=undo-action]').forEach((b)=>{
+        const i=+b.dataset.ai.split(':')[1]; if(!chat.messages[i]?.undo)b.remove();
+      });
+    }
+    if(!chat.messages.length) chat.title=text.slice(0,52);
+    chat.messages.push({role:'user',content:text,localAction:true},post);
+    input.value='';
+    layout();
+    message(chat.messages.at(-2),chat.messages.length-2);
+    message(post,chat.messages.length-1);
+    grow();update();bottom();save();
+  }
   function prepare() {
     const text = input.value.trim();
     if (!text || job || !ready || !navigator.onLine) return;
     if (sensitive(text) || sensitive(material))
       throw Error('Похоже на секрет или личные данные. Убери их из текста.');
+    const operation=command(text,app);
+    if(operation){
+      if(material&&!operation.message)throw Error('Для команды убери вложение. Из материалов действия не выполняются.');
+      return publishLocal(text,operation);
+    }
     const m = model();
     if (!m && material)
       throw Error('Разбор материалов доступен с подключённой моделью. Убери вложение для демо.');
@@ -441,7 +478,7 @@ window.mountIntelligence = (app) => {
       !p.thread || draft
         ? []
         : chat.messages
-            .filter((v) => !v.error && !v.task)
+            .filter((v) => !v.error && !v.task && !v.localAction)
             .slice(-6)
             .map((v) => ({ role: v.role, content: v.content.slice(0, 1800) }));
     const x = {
@@ -733,6 +770,11 @@ window.mountIntelligence = (app) => {
     if (a === 'history') {
       search = '';
       history();
+      return;
+    }
+    if(a==='undo-action'){
+      const id=chat.messages[i]?.undo;
+      if(id)return publishLocal('Отмени последнюю правку',{op:'undo',id});
       return;
     }
     if (a === 'open') return restore(p.history ? all[i] : structuredClone(all[i]));
